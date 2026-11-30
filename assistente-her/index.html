@@ -152,6 +152,9 @@ a.btn { color: var(--ink); text-decoration: none; }
 .tblwrap { overflow-x: auto; }
 .tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
 .tbl th, .tbl td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+.khist { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--muted); }
+.khist .q { font-weight: 600; color: var(--ink); }
+.khist .a { white-space: pre-wrap; margin-bottom: 6px; }
 .cost-warn { font-size: 13px; color: var(--muted); }
 .inl { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }
 .soon { font-size: 12px; font-weight: 600; color: var(--muted); border: 1px dashed var(--muted); border-radius: 4px; padding: 3px 7px; align-self: flex-start; }
@@ -287,6 +290,7 @@ a.btn { color: var(--ink); text-decoration: none; }
         <label class="inl" id="c-orc-row" hidden><input type="checkbox" id="c-orc" checked> Guardar também na app Orçamentos</label>
         <datalist id="lista-clientes"></datalist>
       </div>
+      <div id="r-fichas" class="stack" hidden></div>
       <div id="r-prod" hidden></div>
       <div id="r-artigos" class="stack" hidden>
         <div class="field"><label>Artigos da fatura</label></div>
@@ -300,11 +304,24 @@ a.btn { color: var(--ink); text-decoration: none; }
         <div class="acoes" id="r-acoes"></div>
       </div>
       <div class="actions">
+        <button class="btn" id="btn-mostrar-cli" type="button" hidden>Guardar como cliente</button>
         <button class="btn primary" id="btn-guardar" type="button" style="margin-left:0">Guardar registo</button>
+        <button class="btn danger" id="btn-undo-cli" type="button" hidden>Desfazer (apagar este contacto)</button>
         <button class="btn" id="btn-repor" type="button">Repor texto na folha</button>
         <button class="btn" id="btn-descartar" type="button">Descartar</button>
       </div>
       <p class="note" id="save-note"></p>
+      <div id="k-box" class="stack" hidden>
+        <div id="k-hist" class="khist"></div>
+        <div class="field"><label for="k-msg">Continuar a conversa</label><textarea id="k-msg" rows="3" placeholder="Diga ou escreva o que quer a seguir (ex.: responde-lhe a dizer que vou lá quinta às 10)"></textarea></div>
+        <div class="thumbs" id="k-thumbs"></div>
+        <div class="actions">
+          <button class="btn rec" id="btn-k-rec" type="button">Gravar</button>
+          <button class="btn" id="btn-k-foto" type="button">Juntar ficheiro</button>
+          <button class="btn danger" id="btn-k-limpar" type="button">Apagar</button>
+          <button class="btn primary" id="btn-k-enviar" type="button">Assistente</button>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -369,7 +386,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       </div>
       <p class="note" id="bk-note"></p>
     </section>
-    <p class="note" style="text-align:center">Assistente HER · versão 8</p>
+    <p class="note" style="text-align:center">Assistente HER · versão 9.2</p>
   </main>
 </div>
 </div>
@@ -493,7 +510,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     var ud = {}; (p.userDefined || []).forEach(function (u) { ud[norm(u.key)] = u.value; });
     return {
       id: p.resourceName, etag: p.etag,
-      nome: f(p.names, "displayName"), empresa: f(p.organizations, "name"),
+      nome: f(p.names, "displayName") || f(p.organizations, "name") || ems[0] || tels[0] || "", semNome: !f(p.names, "displayName"), empresa: f(p.organizations, "name"),
       telefones: tels, telefone: tels.join("; "), emails: ems, email: ems.join("; "),
       morada: f(p.addresses, "formattedValue"), notas: f(p.biographies, "value"),
       nif: ud["nif"] || "", contacto: ud["contacto"] || "", codOrc: ud["cod orcamentos"] || ""
@@ -508,7 +525,31 @@ a.btn { color: var(--ink); text-decoration: none; }
     } while (tok && pages < 30);
     gContacts = all.filter(function (c) { return c.nome; });
     gAt = Date.now();
+    try { localStorage.setItem("her.gcache", JSON.stringify({ at: gAt, c: gContacts })); } catch (e) { try { localStorage.removeItem("her.gcache"); } catch (e2) {} }
     renderFiltro();
+  }
+  /* lista guardada: a pesquisa funciona mesmo sem sessão Google ativa */
+  var gCacheAt = 0;
+  (function () { try { var k = JSON.parse(localStorage.getItem("her.gcache") || "null"); if (k && k.c && k.c.length) { gContacts = k.c; gCacheAt = k.at || 0; } } catch (e) {} })();
+  function gAtual() { return gValid() && gAt > 0; }
+  function gNotaLista() {
+    if (!gWanted() || !gContacts) return "";
+    if (gAtual()) return "";
+    var d = gCacheAt || gAt; var dt = d ? new Date(d).toLocaleDateString("pt-PT") + " " + new Date(d).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : "";
+    return "\n\n(Pesquisei na lista de contactos guardada" + (dt ? " em " + dt : "") + " — " + gContacts.length + " contactos. A ligação à Google expirou; abra as Definições e carregue em «Recarregar contactos» para atualizar a lista.)";
+  }
+  function lev1(a, b) {
+    if (a === b) return true; if (Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, d = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++d > 1) return false;
+      if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; }
+    }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  }
+  function tokMatch(t, ct) {
+    return ct.some(function (x) { return x === t || (t.length >= 3 && x.indexOf(t) === 0) || (t.length >= 5 && x.length >= 5 && lev1(x, t)); });
   }
   function allClientes() { return (gWanted() && gContacts) ? gContacts : db.clientes; }
   function nn(c) {
@@ -567,8 +608,8 @@ a.btn { color: var(--ink); text-decoration: none; }
     }
     return { body: text.slice(0, 4000), anexos: anexos };
   }
-  async function gSearchMail(q) {
-    var l = await gfetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=" + encodeURIComponent(q));
+  async function gSearchMail(q, todo) {
+    var l = await gfetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&q=" + encodeURIComponent(q) + (todo ? "&includeSpamTrash=true" : ""));
     var out = [], msgs = l.messages || [];
     for (var i = 0; i < msgs.length; i++) {
       var m = await gfetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/" + encodeURIComponent(msgs[i].id) + "?format=full");
@@ -581,8 +622,18 @@ a.btn { color: var(--ink); text-decoration: none; }
   async function pesquisarEmail(r, texto) {
     var pe = r.pesquisa_email, q = S(pe.query).slice(0, 300);
     try {
-      var mails = await gSearchMail(q);
-      if (!mails.length) { r.resposta = (S(r.resposta) + "\n\nProcurei no Gmail por \"" + q + "\" e não encontrei emails.").trim(); return; }
+      /* tenta a pesquisa pedida e, se vier vazia, vai alargando */
+      var semDatas = q.replace(/\b(newer_than|older_than|after|before):\S+/gi, " ").replace(/\s+/g, " ").trim();
+      var soPalavras = semDatas.replace(/\b(from|to|subject|in|has|label|filename|is):/gi, " ").replace(/[()"]/g, " ").replace(/\b(OR|AND)\b/g, " ").replace(/\s+/g, " ").trim();
+      var tent = [], vistos = {};
+      [[q, false], [semDatas, false], [soPalavras, false], [soPalavras, true]].forEach(function (t) { var k = t[0] + "|" + t[1]; if (t[0] && !vistos[k]) { vistos[k] = 1; tent.push(t); } });
+      var mails = [], usada = "", feitas = [];
+      for (var ti = 0; ti < tent.length && !mails.length; ti++) {
+        feitas.push(tent[ti][0] + (tent[ti][1] ? " (incluindo spam e lixo)" : ""));
+        mails = await gSearchMail(tent[ti][0], tent[ti][1]); usada = tent[ti][0];
+      }
+      if (!mails.length) { r.resposta = (S(r.resposta) + "\n\nProcurei no Gmail por: " + feitas.map(function (f) { return "«" + f + "»"; }).join(", ") + ". Não encontrei emails. Diga-me outra palavra (nome da empresa, assunto ou email) e procuro outra vez.").trim(); return; }
+      if (usada !== q) r.resposta = (S(r.resposta) + "\n\n(A pesquisa pedida não deu resultados; alarguei para «" + usada + "».)").trim();
       var corpo = mails.map(function (m, i) {
         return "### Email " + (i + 1) + "\nthreadId: " + m.threadId + "\nDe: " + m.from + "\nPara: " + m.to + "\nData: " + m.date + "\nAssunto: " + m.subject + (m.anexos.length ? "\nAnexos (nomes; não os li): " + m.anexos.join(", ") : "") + "\n\n" + m.body;
       }).join("\n\n");
@@ -691,6 +742,8 @@ a.btn { color: var(--ink); text-decoration: none; }
   function recUI(on) {
     $("btn-rec").classList.toggle("live", on && recTarget === "texto");
     $("rec-label").textContent = on && recTarget === "texto" ? "Parar" : "Gravar";
+    $("btn-k-rec").classList.toggle("live", on && recTarget === "k-msg");
+    $("btn-k-rec").textContent = on && recTarget === "k-msg" ? "Parar" : "Gravar";
     $("btn-p-rec").classList.toggle("live", on && recTarget === "p-resp");
     $("btn-p-rec").textContent = on && recTarget === "p-resp" ? "Parar" : "Gravar";
     $("timer").hidden = !on;
@@ -735,17 +788,21 @@ a.btn { color: var(--ink); text-decoration: none; }
     try { rec.start(); recUI(true); takeWake(); } catch (e) { want = false; recNote("Não foi possível iniciar o microfone."); }
   }
   $("btn-rec").addEventListener("click", function () { if (want) stopRec(); else { recTarget = "texto"; startRec(); } });
+  $("btn-k-rec").addEventListener("click", function () { if (want) stopRec(); else { recTarget = "k-msg"; startRec(); } });
   $("btn-p-rec").addEventListener("click", function () { if (want) stopRec(); else { recTarget = "p-resp"; startRec(); } });
   document.addEventListener("visibilitychange", function () { if (want && document.visibilityState === "visible" && !wake) takeWake(); });
 
   /* ---------------- fotos ---------------- */
   var fotos = []; /* {url, b64} */
+  var kFotos = [], fotoDest = "main";
+  $("btn-foto").addEventListener("click", function () { fotoDest = "main"; });
   $("btn-foto").addEventListener("click", function () { $("file").click(); });
   $("file").addEventListener("change", function () {
     var files = Array.prototype.slice.call(this.files || []); this.value = "";
-    files.slice(0, Math.max(0, 4 - fotos.length)).forEach(function (f) { prepFile(f).then(function (o) { fotos.push(o); drawThumbs(); fotosChanged(); }).catch(function () { toast("Não foi possível ler esse ficheiro (fotografia ou PDF até 8 MB)"); }); });
+    files.slice(0, Math.max(0, 4 - (fotoDest === "k" ? kFotos : fotos).length)).forEach(function (f) { prepFile(f).then(function (o) { if (fotoDest === "k") { kFotos.push(o); drawThumbs(); } else { fotos.push(o); drawThumbs(); fotosChanged(); } }).catch(function () { toast("Não foi possível ler esse ficheiro (fotografia ou PDF até 8 MB)"); }); });
   });
-  $("btn-p-foto").addEventListener("click", function () { $("file").click(); });
+  $("btn-p-foto").addEventListener("click", function () { fotoDest = "main"; $("file").click(); });
+  $("btn-k-foto").addEventListener("click", function () { fotoDest = "k"; $("file").click(); });
   function prepFile(file) {
     if (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name || "")) {
       return new Promise(function (res, rej) {
@@ -776,13 +833,13 @@ a.btn { color: var(--ink); text-decoration: none; }
     });
   }
   function drawThumbs() {
-    ["thumbs", "p-thumbs"].forEach(function (id) {
-      var box = $(id); box.textContent = "";
-      fotos.forEach(function (f, i) {
+    [["thumbs", fotos], ["p-thumbs", fotos], ["k-thumbs", kFotos]].forEach(function (pr) {
+      var box = $(pr[0]), arr = pr[1]; box.textContent = "";
+      arr.forEach(function (f, i) {
         var t = el("div", "thumb"), im;
         if (f.pdf) im = el("div", "pdfbox", "PDF\n" + (f.nome || "")); else { im = el("img"); im.src = f.url; im.alt = "Foto " + (i + 1); }
         var b = el("button", null, "×"); b.type = "button"; b.setAttribute("aria-label", "Retirar ficheiro");
-        b.addEventListener("click", function () { fotos.splice(i, 1); drawThumbs(); fotosChanged(); });
+        b.addEventListener("click", function () { arr.splice(i, 1); drawThumbs(); if (arr === fotos) fotosChanged(); });
         t.appendChild(im); t.appendChild(b); box.appendChild(t);
       });
     });
@@ -839,9 +896,9 @@ a.btn { color: var(--ink); text-decoration: none; }
       "Responde APENAS com um objeto JSON, sem mais texto, neste formato:",
       "{\"tipo\":\"conversa|ordem|consulta\",",
       " \"cliente\":{\"nome\":string|null (nome da pessoa),\"empresa\":string|null,\"contacto\":string|null (pessoa de contacto, se o cliente for uma empresa),\"nif\":string|null (9 algarismos),\"telefone\":string|null (vários separados por ;),\"email\":string|null (vários separados por ;),\"morada\":string|null,\"existente\":string|null},",
-      " \"consulta_cliente\":string|null,",
+      " \"consulta_cliente\":string|null (nome tal como foi dito, quando o utilizador pergunta pelo telefone, email, morada, NIF ou histórico de uma pessoa),",
       " \"consulta_produto\":string|null (descrição do artigo, se o utilizador quer saber preço ou stock de um artigo; nesse caso tipo=consulta),",
-      " \"pesquisa_email\":null|{\"query\":string (pesquisa na sintaxe do Gmail, ex.: from:silva newer_than:30d),\"objetivo\":\"resumir|responder\"},",
+      " \"pesquisa_email\":null|{\"query\":string (palavras-chave simples do pedido, ex.: Omicom ou \"José Carlos\"; sem limites de datas e sem from:/to: a não ser que o utilizador diga de quem ou até quando),\"objetivo\":\"resumir|responder\"},",
       " \"titulo\":string (curto, até 70 caracteres),",
       " \"resumo\":string (3 a 6 frases com o essencial; para ordens, o que foi pedido),",
       " \"resposta\":string (mensagem curta para o utilizador a dizer o que percebeste e preparaste),",
@@ -853,6 +910,9 @@ a.btn { color: var(--ink); text-decoration: none; }
       "   {\"tipo\":\"artigo\",\"descricao\":string,\"referencia\":string|null,\"categoria\":\"Alumínio|PVC|Vidro|Estores|Outros\"|null,\"fornecedor\":string|null,\"custo_sem_iva\":number|null,\"quantidade\":number|null}",
       " ]}",
       "Números de telefone ditos por extenso converte-os em algarismos. Se só ouvires o primeiro nome da pessoa, põe só esse nome em cliente.nome.",
+      "NUNCA inventes nem completes nomes, apelidos, empresas, moradas, NIF, artigos ou preços: usa só o que o utilizador disse. Se disser só \"Manel\", o cliente é \"Manel\".",
+      "Pedido de orçamento: usa uma ação do tipo orcamento só com o campo cliente (nome tal como dito) e preenche cliente{} com o que foi dito. Não prepares artigos, medidas nem valores: o orçamento faz-se na app Orçamentos.",
+      "Mensagem de WhatsApp: escreve o texto pronto a enviar, em português de Portugal, na ação whatsapp (telefone só se foi dito).",
       "Regras: não inventes dados que não estejam no texto ou nas fotos; usa null quando não souberes. Só crias ação de calendário se houver marcação combinada com dia ou hora. Emails e mensagens ficam como rascunho para o utilizador rever; nunca dizes que foram enviados. Em faturas, cria uma ação \"artigo\" por linha, com o custo sem IVA tal como está na fatura; se o valor só vier com IVA, põe null e explica na resposta. Em acoes põe uma lista vazia se não houver nada a preparar. Se o utilizador pedir para ver, procurar, resumir ou responder a um email já recebido, põe pesquisa_email com uma pesquisa Gmail adequada (remetente, assunto, período) e NÃO escrevas tu o email: depois de leres os emails encontrados, a resposta é preparada noutro passo. Caso contrário pesquisa_email é null. Se o clientes já registados incluir o nome mencionado, usa-o em cliente.existente."
     ].join("\n");
   }
@@ -1116,8 +1176,10 @@ a.btn { color: var(--ink); text-decoration: none; }
 
   /* ---- candidatos: quem é este cliente? ---- */
   var selCand = null; /* null | objeto | "novo" */
-  function candidatos(nome, tel, email, nif) {
-    var n = norm(nome), tk = n.split(" ").filter(function (t) { return t.length >= 2; });
+  function tok(s) { return norm(s).split(/[^a-z0-9]+/).filter(function (t) { return t.length >= 2; }); }
+  var candTotal = 0;
+  function candidatos(nome, tel, email, nif, max) {
+    var n = norm(nome), tk = tok(nome);
     var tin = splitList(tel).map(digits9).filter(function (d) { return d.length === 9; });
     var ein = splitList(email).map(function (e) { return e.toLowerCase(); });
     var nf = String(nif || "").replace(/\D/g, "");
@@ -1131,15 +1193,16 @@ a.btn { color: var(--ink); text-decoration: none; }
         var cn = norm(c.nome), ce = norm(c.empresa);
         if (cn === n || (ce && ce === n)) { mot.push("nome igual"); forte = true; }
         else {
-          var ct = (cn + " " + ce).split(" ");
-          var ok = tk.length === 1 ? ct.indexOf(tk[0]) >= 0 : (cn.indexOf(n) >= 0 || n.indexOf(cn) >= 0 && cn.length >= 3 || tk.filter(function (t) { return t.length >= 3 && ct.indexOf(t) >= 0; }).length >= 2);
+          var ct = tok(cn + " " + ce);
+          var ok = tk.length === 1 ? tokMatch(tk[0], ct) : (cn.indexOf(n) >= 0 || n.indexOf(cn) >= 0 && cn.length >= 3 || tk.filter(function (t) { return t.length >= 3 && tokMatch(t, ct); }).length >= Math.min(2, tk.length));
           if (ok) mot.push("nome parecido");
         }
       }
       if (mot.length) out.push({ c: c, motivos: mot, forte: forte });
     });
     out.sort(function (a, b) { return (b.forte - a.forte) || (b.motivos.length - a.motivos.length) || (norm(a.c.nome) < norm(b.c.nome) ? -1 : 1); });
-    return out.slice(0, 8);
+    candTotal = out.length;
+    return out.slice(0, max || 8);
   }
   function candDesc(c) {
     return [telsOf(c).join(" / "), c.morada, ultimaData(c) ? "última conversa " + ultimaData(c) : "", c.src === "orc" ? "(só nos Orçamentos)" : ""].filter(Boolean).join(" · ");
@@ -1175,6 +1238,9 @@ a.btn { color: var(--ink); text-decoration: none; }
       box.appendChild(el("div", "cand-sel", "Cliente: " + c.nome + (c.empresa ? " (" + c.empresa + ")" : "") + (candDesc(c) ? " — " + candDesc(c) : "")));
       var h = histLinhas(c);
       if (h.length) { var pre = el("pre", "hist", "Últimas notas:\n" + h.join("\n")); box.appendChild(pre); }
+      var bw = el("button", "btn small", "Mensagem WhatsApp"); bw.type = "button";
+      bw.onclick = function () { $("k-msg").value = "Escreve uma mensagem de WhatsApp para " + c.nome + (telsOf(c)[0] ? " (" + telsOf(c)[0] + ")" : "") + " a dizer que "; $("k-box").hidden = false; $("k-msg").scrollIntoView({ behavior: "smooth", block: "center" }); $("k-msg").focus(); };
+      box.appendChild(bw);
       var b2 = el("button", "btn small", "Não é este"); b2.type = "button"; b2.onclick = function () { selCand = null; renderCands(); }; box.appendChild(b2);
       updHint(); return;
     }
@@ -1370,8 +1436,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       var u2 = []; ["nif", "contacto", "codOrc"].forEach(function (k) { setUD(u2, UD[k], dados[k]); });
       if (u2.length) nb.userDefined = u2;
       var cr = await gfetch("https://people.googleapis.com/v1/people:createContact?personFields=" + PF, { method: "POST", body: nb });
-      saved = mapPerson(cr);
-      if (!saved.nome) saved.nome = nome;
+      saved = mapPerson(cr); saved.nome = (saved.nome || nome).trim();
       gContacts.push(saved);
     }
     return saved;
@@ -1411,7 +1476,8 @@ a.btn { color: var(--ink); text-decoration: none; }
         else r.resposta = (S(r.resposta) + "\n\nPara pesquisar emails, ligue o Google nas Definições.").trim();
       }
       if (S(r.consulta_produto)) r.tipo = "consulta";
-      current = { texto: texto, nFotos: fotos.length, fotosBak: fotos.slice(), r: r };
+      r._fichas = undefined;
+      current = { texto: texto, nFotos: fotos.length, fotosBak: fotos.slice(), r: r, hist: [], lastQ: texto || "(ficheiros)", msgs: [{ role: "user", content: (texto || "(sem texto)") + (fotos.length ? "\n[" + fotos.length + " ficheiro(s) anexado(s)]" : "") }, { role: "assistant", content: JSON.stringify(r) }] };
       /* a folha fica em branco para a próxima ordem; o texto fica guardado no resultado */
       consumirNota(notaId);
       showResult(r);
@@ -1420,15 +1486,69 @@ a.btn { color: var(--ink); text-decoration: none; }
     busy = false; this.disabled = false;
   });
 
-  async function consultar(nome, fallback) {
-    var c = findCliente(nome);
-    if (!c) return "Não encontrei nenhum cliente chamado \"" + nome + "\" nos registos deste aparelho.";
+  var fichasAtuais = [];
+  async function historicoCliente(c) {
     var regs = db.registos.filter(function (x) { return x.clienteId === c.id; }).sort(function (a, b) { return (a.data + a.hora) < (b.data + b.hora) ? -1 : 1; });
     var notas = S(c.notas);
-    if (!regs.length && !notas) return c.nome + " está nos clientes, mas ainda não tem registos.";
+    if (!regs.length && !notas) return "";
     var corpo = regs.slice(-40).map(function (x) { return "[" + x.data + " " + x.hora + "] " + x.titulo + "\n" + x.resumo; }).join("\n\n").slice(0, 60000);
-    var out = await claude("Resumes em português de Portugal, de forma clara e por ordem cronológica, o histórico de um cliente a partir das notas da ficha de contacto e dos registos dados. As notas e os registos podem repetir as mesmas conversas: não repitas. Não inventes nada. Responde só com texto simples, sem JSON.", [{ type: "text", text: "Cliente: " + c.nome + "\nTelefone: " + (c.telefone || "—") + "\nEmail: " + (c.email || "—") + (notas ? "\n\nNotas da ficha de contacto (podem incluir registos feitos noutros aparelhos):\n" + notas.slice(-8000) : "") + "\n\nRegistos guardados neste aparelho:\n" + (corpo || "(nenhum)") }], 1500);
-    return out.trim() + "\n\n(" + regs.length + (regs.length === 1 ? " registo" : " registos") + " neste aparelho" + (notas ? " e as notas da ficha" : "") + ".)";
+    var out = await claude("Resumes em português de Portugal, de forma clara e por ordem cronológica, o histórico de um cliente a partir das notas da ficha de contacto e dos registos dados. As notas e os registos podem repetir as mesmas conversas: não repitas. Não inventes nada. Máximo 8 linhas.", "Cliente: " + c.nome + "\n\nNotas da ficha:\n" + notas.slice(-20000) + "\n\nRegistos:\n" + corpo, 900);
+    return out.trim();
+  }
+  function renderHist() {
+    var h = $("k-hist"); h.textContent = ""; if (!current || !current.hist || !current.hist.length) return;
+    h.appendChild(el("div", "hint", "Conversa até agora"));
+    current.hist.forEach(function (x) { h.appendChild(el("div", "q", "Você: " + x.q)); h.appendChild(el("div", "a", x.a)); });
+  }
+  async function continuar() {
+    if (busy || !current) return;
+    var msg = $("k-msg").value.trim();
+    if (!msg && !kFotos.length) { setStatus("Escreva ou dite o que quer a seguir.", true); return; }
+    if (want) stopRec();
+    if (!navigator.onLine) { setStatus("Sem internet. Tente outra vez quando voltar a ligação.", true); return; }
+    busy = true; $("btn-k-enviar").disabled = true; setStatus("O assistente está a pensar...");
+    try {
+      if (gWanted()) { try { await gAuth(""); } catch (e) {} }
+      var content = kFotos.map(function (f) { return f.pdf ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: f.b64 } } : { type: "image", source: { type: "base64", media_type: "image/jpeg", data: f.b64 } }; });
+      content.push({ type: "text", text: msg || "(ver ficheiros)" });
+      var msgs = current.msgs.concat([{ role: "user", content: content }]);
+      var out = await claudeChat(systemPrompt(current.texto + " " + msg), msgs, 2500);
+      var r2 = parseJson(out);
+      fichasAtuais = [];
+      if (r2.tipo === "consulta" && r2.consulta_cliente) { r2.resposta = await consultar(r2.consulta_cliente, r2.resposta); }
+      if (r2.pesquisa_email && typeof r2.pesquisa_email === "object" && S(r2.pesquisa_email.query)) {
+        if (gValid()) { setStatus("A pesquisar no Gmail..."); await pesquisarEmail(r2, current.texto + " " + msg); }
+        else r2.resposta = (S(r2.resposta) + "\n\nPara pesquisar emails, ligue o Google nas Definições.").trim();
+      }
+      if (S(r2.consulta_produto)) r2.tipo = "consulta";
+      current.hist.push({ q: current.lastQ, a: S(current.r.resposta) });
+      current.lastQ = msg || "(ficheiros)";
+      current.msgs = msgs.slice(0, -1).concat([{ role: "user", content: msg + (kFotos.length ? "\n[" + kFotos.length + " ficheiro(s) anexado(s)]" : "") }, { role: "assistant", content: JSON.stringify(r2) }]);
+      current.texto += "\n\n[Continuação] " + msg;
+      current.r = r2; kFotos = []; drawThumbs(); $("k-msg").value = "";
+      showResult(r2, { cont: true }); setStatus("");
+    } catch (e) { setStatus(errMsg(e), true); }
+    busy = false; $("btn-k-enviar").disabled = false;
+  }
+  $("btn-k-enviar").addEventListener("click", continuar);
+  twoStep($("btn-k-limpar"), "Confirmar: apagar", function () { $("k-msg").value = ""; kFotos = []; drawThumbs(); });
+  async function consultar(nome, fallback) {
+    var cs = candidatos(nome, "", "", "", 8); fichasAtuais = cs;
+    var onde = "nos Contactos da Google" + (orcOn() ? " e nos clientes dos Orçamentos" : "");
+    if (!cs.length && gWanted() && gValid()) {
+      try {
+        await gfetch("https://people.googleapis.com/v1/people:searchContacts?query=&readMask=names");
+        var sj = await gfetch("https://people.googleapis.com/v1/people:searchContacts?pageSize=10&readMask=" + PF + "&query=" + encodeURIComponent(nome));
+        var ex = (sj.results || []).map(function (x) { return mapPerson(x.person); }).filter(function (c) { return c.nome && !(gContacts || []).some(function (g) { return g.id === c.id; }); });
+        if (ex.length) { gContacts = (gContacts || []).concat(ex); cs = candidatos(nome, "", "", "", 8); fichasAtuais = cs; }
+      } catch (e) {}
+    }
+    if (!cs.length) return "Não encontrei ninguém com o nome «" + nome + "» " + onde + "." + ((gWanted() && gContacts) ? gNotaLista() : " A Google não está ligada: ligue-a nas Definições para pesquisar os seus contactos.");
+    if (cs.length === 1) {
+      var h = ""; try { h = await historicoCliente(cs[0].c); } catch (e) {}
+      return "Encontrei 1 contacto com «" + nome + "»." + (h ? "\n\n" + h : "") + gNotaLista();
+    }
+    return "Encontrei " + candTotal + " contactos com «" + nome + "»" + (candTotal > cs.length ? " (mostro os " + cs.length + " melhores; diga o apelido ou o número para estreitar)" : "") + ". Veja em baixo." + gNotaLista();
   }
 
   function findCliente(nome) {
@@ -1440,31 +1560,70 @@ a.btn { color: var(--ink); text-decoration: none; }
 
   /* ---------------- resultado ---------------- */
   function S(v) { return typeof v === "string" ? v.trim() : ""; }
-  function showResult(r) {
+  function soDito(v, txt) {
+    v = S(v); if (!v || !txt) return v;
+    var set = {}; norm(txt).split(/[^a-z0-9]+/).forEach(function (t) { if (t) set[t] = 1; });
+    var keep = v.split(/\s+/).filter(function (w) { var k = norm(w).replace(/[^a-z0-9]/g, ""); return !k || set[k] || /^\d+$/.test(k); });
+    return keep.length ? keep.join(" ").replace(/[\s,;.\-]+$/, "") : v;
+  }
+  function ficha(x) {
+    var c = x.c, box = el("div", "acao");
+    box.appendChild(el("strong", null, c.nome + (c.empresa && c.empresa !== c.nome ? " (" + c.empresa + ")" : "")));
+    var l = [];
+    if (c.contacto) l.push("Contacto: " + c.contacto);
+    if (c.morada) l.push("Morada: " + c.morada);
+    if (c.nif) l.push("NIF: " + c.nif);
+    if (emsOf(c).length) l.push("Email: " + emsOf(c).join(" · "));
+    if (ultimaData(c)) l.push("Última conversa: " + ultimaData(c));
+    if (c.src === "orc") l.push("(só nos Orçamentos)");
+    if (!telsOf(c).length) l.push("Sem telefone na ficha.");
+    box.appendChild(el("pre", null, l.join("\n")));
+    telsOf(c).forEach(function (t) {
+      var row = el("div", "row"); row.appendChild(el("strong", null, t));
+      var a1 = linkBtn("Ligar", "tel:" + t.replace(/[^\d+]/g, "")); a1.removeAttribute("target");
+      row.appendChild(a1); row.appendChild(linkBtn("WhatsApp", "https://wa.me/" + phoneDigits(t)));
+      box.appendChild(row);
+    });
+    return box;
+  }
+  function showResult(r, opts) {
+    var cont = !!(opts && opts.cont);
     var tipo = r.tipo === "ordem" ? "Ordem" : r.tipo === "consulta" ? "Consulta" : "Conversa";
     $("r-tipo").textContent = tipo;
     $("r-titulo").textContent = S(r.titulo) || "Sem título";
     $("r-resposta").textContent = S(r.resposta);
-    var cl = r.cliente || {};
-    $("c-nome").value = S(cl.existente) || S(cl.nome);
-    $("c-emp").value = S(cl.empresa); $("c-contacto").value = S(cl.contacto); $("c-nif").value = S(cl.nif);
-    $("c-tel").value = S(cl.telefone); $("c-email").value = S(cl.email); $("c-morada").value = S(cl.morada);
-    $("c-orc-row").hidden = !orcOn(); $("c-orc").checked = true;
+    var cl = r.cliente || {}, txt = current && !current.nFotos ? current.texto : "";
+    function setF(id, v) { v = S(v); if (!cont || v) $(id).value = v; }
+    setF("c-nome", soDito(S(cl.existente) || S(cl.nome), txt));
+    setF("c-emp", soDito(cl.empresa, txt)); setF("c-contacto", soDito(cl.contacto, txt)); setF("c-nif", cl.nif);
+    setF("c-tel", cl.telefone); setF("c-email", cl.email); setF("c-morada", soDito(cl.morada, txt));
+    $("c-orc-row").hidden = !orcOn(); $("c-orc").checked = false;
     $("r-resumo").value = S(r.resumo);
-    var soArt = !S(cl.nome) && !S(cl.existente) && !S(cl.telefone) && (r.acoes || []).some(function (x) { return x && x.tipo === "artigo"; });
-    $("r-cliente-box").hidden = r.tipo === "consulta" || soArt;
-    $("btn-guardar").hidden = r.tipo === "consulta";
-    if (r.tipo === "consulta") { selCand = null; $("c-cands").textContent = ""; } else autoEscolher();
     var acoes = Array.isArray(r.acoes) ? r.acoes : [];
+    var temOrc = acoes.some(function (a) { return a && a.tipo === "orcamento"; });
+    var temCli = !!($("c-nome").value.trim() || $("c-tel").value.trim() || $("c-email").value.trim());
+    var mostrarCli = r.tipo === "conversa" || (temOrc && temCli) || (cont && !$("r-cliente-box").hidden);
+    $("r-cliente-box").hidden = !mostrarCli;
+    $("btn-mostrar-cli").hidden = mostrarCli || r.tipo === "consulta" || !temCli;
+    $("btn-guardar").hidden = r.tipo === "consulta"; $("btn-guardar").disabled = false;
+    $("btn-undo-cli").hidden = true;
+    if (!mostrarCli || r.tipo === "consulta") { if (!cont) selCand = null; $("c-cands").textContent = ""; } else if (!cont || !selCand) autoEscolher(); else renderCands();
     var box = $("r-acoes"); box.textContent = "";
     acoes.forEach(function (a) { var n = renderAcao(a); if (n) box.appendChild(n); });
     $("r-acoes-box").hidden = !box.childNodes.length;
+    var fb = $("r-fichas"); fb.textContent = "";
+    if (r.tipo === "consulta" && S(r.consulta_cliente)) { fichasAtuais.forEach(function (x) { fb.appendChild(ficha(x)); }); }
+    fb.hidden = !fb.childNodes.length;
     $("r-prod").hidden = true; $("r-prod").textContent = "";
     mostrarArtigos(acoes.filter(function (a) { return a && a.tipo === "artigo"; }));
     if (S(r.consulta_produto)) consultaProduto(S(r.consulta_produto));
     $("save-note").textContent = r.tipo === "consulta" ? "" : (r.tipo === "conversa" ? "Confirme o cliente e carregue em Guardar registo." : "Pode guardar esta ordem no registo diário se quiser.");
+    renderHist(); $("k-box").hidden = false;
     $("result").hidden = false;
     $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!cont && temOrc && temCli && !selCand && gWanted() && gValid() && gContacts && $("c-nome").value.trim() && !candidatos($("c-nome").value.trim(), $("c-tel").value, $("c-email").value, $("c-nif").value).length) {
+      guardarCliente({ auto: true });
+    }
   }
   function updHint() {
     var h = $("c-hint");
@@ -1477,16 +1636,25 @@ a.btn { color: var(--ink); text-decoration: none; }
     renderCands();
   });
   ["c-tel", "c-email", "c-nif"].forEach(function (id) { $(id).addEventListener("input", function () { if (!selCand) renderCands(); }); });
-  $("btn-descartar").addEventListener("click", function () { current = null; $("result").hidden = true; });
+  $("btn-mostrar-cli").addEventListener("click", function () { $("r-cliente-box").hidden = false; this.hidden = true; autoEscolher(); });
+  $("btn-descartar").addEventListener("click", function () { current = null; kFotos = []; drawThumbs(); $("k-msg").value = ""; $("result").hidden = true; });
   $("btn-repor").addEventListener("click", function () {
     if (!current) return;
     reporTexto(current.texto, current.fotosBak);
-    current = null; $("result").hidden = true; $("texto").focus(); toast("Texto reposto numa folha");
+    current = null; kFotos = []; $("result").hidden = true; $("texto").focus(); toast("Texto reposto numa folha");
   });
   twoStep($("btn-limpar"), "Confirmar: apagar", function () {
     recNote(""); apagarNota(); setStatus("");
   });
 
+  function copyBtn(label, fn) {
+    var b = el("button", "btn small", label); b.type = "button";
+    b.addEventListener("click", async function () {
+      var v = fn(); if (!v) { toast("Não há nada para copiar"); return; }
+      try { await navigator.clipboard.writeText(v); toast("Copiado: " + v.slice(0, 40)); } catch (e) { toast("Não consegui copiar. Selecione o texto à mão."); }
+    });
+    return b;
+  }
   function linkBtn(label, href) {
     var a = el("a", "btn small", label); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.textDecoration = "none"; return a;
   }
@@ -1528,14 +1696,21 @@ a.btn { color: var(--ink); text-decoration: none; }
       row.appendChild(linkBtn("Abrir no Gmail","https://mail.google.com/mail/?view=cm&fs=1&" + q));
       row.appendChild(linkBtn("Abrir no email do telemóvel", "mailto:" + encodeURIComponent(S(a.para)).replace(/%40/g, "@") + "?subject=" + encodeURIComponent(S(a.assunto)) + "&body=" + encodeURIComponent(S(a.corpo))));
     } else if (t === "whatsapp") {
-      box.appendChild(el("strong", null, "Mensagem de WhatsApp"));
-      box.appendChild(el("pre", null, (S(a.telefone) ? "Para: " + S(a.telefone) + "\n\n" : "") + S(a.texto)));
-      var ph = phoneDigits(a.telefone);
+      var fone = S(a.telefone) || (selCand && selCand !== "novo" ? telsOf(selCand)[0] || "" : "") || splitList($("c-tel").value)[0] || "";
+      box.appendChild(el("strong", null, "Mensagem de WhatsApp" + (S(a.destinatario) ? " para " + S(a.destinatario) : "")));
+      box.appendChild(el("pre", null, (fone ? "Para: " + fone + "\n\n" : "") + S(a.texto)));
+      var ph = phoneDigits(fone);
       row.appendChild(linkBtn("Abrir no WhatsApp", "https://wa.me/" + ph + "?text=" + encodeURIComponent(S(a.texto))));
+      row.appendChild(copyBtn("Copiar texto", function () { return S(a.texto); }));
+      if (!ph) box.appendChild(el("span", "soon", "Sem número: o WhatsApp vai pedir para escolher a pessoa"));
     } else if (t === "orcamento") {
-      box.appendChild(el("strong", null, "Orçamento" + (S(a.cliente) ? " para " + S(a.cliente) : "")));
-      box.appendChild(el("pre", null, S(a.notas)));
-      box.appendChild(el("span", "soon", "O orçamento faz-se na app Orçamentos (aqui só registo o cliente)"));
+      var nm = $("c-nome").value.trim() || S(a.cliente);
+      box.appendChild(el("strong", null, "Orçamento" + (nm ? " para " + nm : "")));
+      box.appendChild(el("pre", null, "Abra a app Orçamentos e escreva ou cole os dados do cliente. O cliente fica registado lá quando fizer o orçamento."));
+      row.appendChild(linkBtn("Abrir a app Orçamentos", "../hergaspar_v16_sync.html"));
+      [["Copiar nome", "c-nome"], ["Copiar morada", "c-morada"], ["Copiar NIF", "c-nif"], ["Copiar telefone", "c-tel"]].forEach(function (p) {
+        row.appendChild(copyBtn(p[0], function () { var v = $(p[1]).value.trim(); return p[1] === "c-tel" ? splitList(v)[0] || "" : v; }));
+      });
     } else if (t === "artigo") {
       return null;
     } else return null;
@@ -1545,9 +1720,11 @@ a.btn { color: var(--ink); text-decoration: none; }
 
   /* ---------------- guardar ---------------- */
   var saving = false;
-  $("btn-guardar").addEventListener("click", async function () {
+  var ultimoAuto = null;
+  async function guardarCliente(opts) {
+    opts = opts || {};
     if (!current || saving) return;
-    var btn = this, r = current.r, nome = $("c-nome").value.trim(), note = $("save-note");
+    var btn = $("btn-guardar"), r = current.r, nome = $("r-cliente-box").hidden ? "" : $("c-nome").value.trim(), note = $("save-note");
     if (r.tipo === "conversa" && !nome) { note.textContent = "Indique o cliente a quem pertence esta conversa."; $("c-nome").focus(); return; }
     var dados = { telefone: uniqTel(splitList($("c-tel").value)).join("; "), email: uniqEm(splitList($("c-email").value)).join("; "), morada: $("c-morada").value.trim(), empresa: $("c-emp").value.trim(), contacto: $("c-contacto").value.trim(), nif: $("c-nif").value.trim(), codOrc: "" };
     var n = nowParts(), titulo = S(r.titulo) || "Sem título", resumo = $("r-resumo").value.trim();
@@ -1587,16 +1764,32 @@ a.btn { color: var(--ink); text-decoration: none; }
           } catch (oe) { extra = " Atenção: não consegui guardar nos Orçamentos (" + (oe && oe.message ? oe.message : "erro") + ")."; }
         }
       }
-      db.registos.push({ id: uid(), data: n.data, hora: n.hora, tipo: r.tipo || "conversa", clienteId: cliente ? cliente.id : null, clienteNome: cliente ? cliente.nome : "", titulo: titulo, resumo: resumo, texto: current.texto, fotos: current.nFotos || 0 });
+      var regId = uid(); db.registos.push({ id: regId, data: n.data, hora: n.hora, tipo: r.tipo || "conversa", clienteId: cliente ? cliente.id : null, clienteNome: cliente ? cliente.nome : "", titulo: titulo, resumo: resumo, texto: current.texto, fotos: current.nFotos || 0 });
       if (!saveDb()) { note.textContent = (google ? "A ficha da Google foi atualizada, mas não" : "Não") + " foi possível guardar o registo neste aparelho. O armazenamento do navegador está bloqueado ou cheio." + extra; return; }
       toast(google ? "Guardado na ficha da Google" : "Registo guardado");
       if (extra) setStatus(extra.trim(), /Atenção/.test(extra));
+      if (opts.auto && cliente && !ex) {
+        ultimoAuto = { id: cliente.id, regId: regId, google: google };
+        note.textContent = "✓ Contacto «" + cliente.nome + "» criado" + (google ? " nos Contactos da Google" : "") + ". Agora pode abrir o orçamento.";
+        $("btn-guardar").hidden = true; $("btn-undo-cli").hidden = false; $("btn-undo-cli").disabled = false; renderFiltro(); renderRegistos();
+        return;
+      }
       selCand = null;
-      current = null; $("result").hidden = true;
+      current = null; kFotos = []; $("result").hidden = true;
       renderFiltro(); renderRegistos();
     } catch (e) {
       note.textContent = errMsg(e) + " O texto continua aqui: pode tentar outra vez.";
     } finally { saving = false; btn.disabled = false; }
+  }
+  $("btn-guardar").addEventListener("click", function () { guardarCliente({}); });
+  $("btn-undo-cli").addEventListener("click", async function () {
+    if (!ultimoAuto) return; var b = this, u = ultimoAuto; b.disabled = true;
+    try {
+      if (u.google) { await gAuth(""); await gfetch("https://people.googleapis.com/v1/" + u.id + ":deleteContact", { method: "DELETE" }); gContacts = (gContacts || []).filter(function (c) { return c.id !== u.id; }); }
+      else db.clientes = db.clientes.filter(function (c) { return c.id !== u.id; });
+      db.registos = db.registos.filter(function (x) { return x.id !== u.regId; }); saveDb();
+      ultimoAuto = null; $("save-note").textContent = "Contacto apagado. Nada ficou guardado."; b.hidden = true; $("btn-guardar").hidden = false; renderFiltro(); renderRegistos();
+    } catch (e) { $("save-note").textContent = errMsg(e); b.disabled = false; }
   });
 
   /* ---------------- registos ---------------- */
@@ -1689,7 +1882,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   });
   twoStep($("btn-g-desligar"), "Confirmar: desligar", function () {
     try { if (gTok && gLib()) window.google.accounts.oauth2.revoke(gTok, function () {}); } catch (e) {}
-    gTok = null; gExp = 0; gContacts = null; lsDel(K_GON);
+    gTok = null; gExp = 0; gContacts = null; lsDel(K_GON); try { localStorage.removeItem("her.gcache"); } catch (e) {}
     renderFiltro(); renderRegistos(); gStateText(); toast("Google desligado");
   });
   $("btn-key-ver").addEventListener("click", function () { var i = $("s-key"); var on = i.type === "password"; i.type = on ? "text" : "password"; this.textContent = on ? "Esconder" : "Mostrar"; });
