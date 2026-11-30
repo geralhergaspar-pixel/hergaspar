@@ -386,7 +386,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       </div>
       <p class="note" id="bk-note"></p>
     </section>
-    <p class="note" style="text-align:center">Assistente HER · versão 9.2</p>
+    <p class="note" style="text-align:center">Assistente HER · versão 9.3</p>
   </main>
 </div>
 </div>
@@ -1279,11 +1279,17 @@ a.btn { color: var(--ink); text-decoration: none; }
     return base * (1 + (Number(prodSet.ivaPercent) || 0) / 100);
   }
   function eur(n) { return (Math.round(n * 100) / 100).toFixed(2).replace(".", ",") + " €"; }
+  var P_STOP = " de da do das dos o a os as um uma preco precos valor quanto custa custo stock artigo produto e em para por com ";
+  function pStem(t) { return t.length > 4 ? t.replace(/(es|s)$/, "") : t; }
+  function pHay(p) {
+    var parts = []; Object.keys(p).forEach(function (k) { if (k !== "id" && k !== "history" && typeof p[k] === "string") parts.push(p[k]); });
+    return " " + norm(parts.join(" ")) + " ";
+  }
   function pScore(q, p) {
-    var tk = norm(q).split(" ").filter(function (t) { return t.length >= 2; });
+    var tk = norm(q).split(" ").filter(function (t) { return t.length >= 2 && P_STOP.indexOf(" " + t + " ") < 0; });
     if (!tk.length) return 0;
-    var hay = " " + norm((p.name || "") + " " + (p.reference || "") + " " + (p.supplier || "")) + " ", hit = 0;
-    tk.forEach(function (t) { if (hay.indexOf(t) >= 0) hit++; });
+    var hay = pHay(p), hit = 0;
+    tk.forEach(function (t) { var st = pStem(t); if (hay.indexOf(t) >= 0 || (st.length >= 3 && hay.indexOf(st) >= 0)) hit++; });
     var s = hit / tk.length;
     if (p.reference && norm(q).indexOf(norm(p.reference)) >= 0) s = Math.max(s, 1);
     return s;
@@ -1304,7 +1310,12 @@ a.btn { color: var(--ink); text-decoration: none; }
     box.appendChild(el("p", "note", "A procurar nos Produtos..."));
     try {
       var list = await prodLoad(true), m = pMatches(q, list, 8); box.textContent = "";
-      if (!m.length) { box.appendChild(el("p", "note", "Não encontrei nenhum artigo parecido com \"" + q + "\" nos Produtos.")); return; }
+      if (!m.length) {
+        var cats = {}; list.forEach(function (p) { if (p.category) cats[p.category] = (cats[p.category] || 0) + 1; });
+        var cl = Object.keys(cats).sort().slice(0, 25).join(", ");
+        box.appendChild(el("p", "note", list.length ? "Procurei «" + q + "» em " + list.length + " artigos da app Produtos (nome, referência, fornecedor e categoria) e não encontrei nenhum." + (cl ? " Categorias que existem: " + cl + "." : "") + " Diga-me o nome tal como está na app Produtos." : "A app Produtos respondeu, mas a lista de artigos veio vazia (0 artigos). Verifique a ligação nas Definições."));
+        return;
+      }
       box.appendChild(tabela(["Artigo", "Ref.", "Fornecedor", "Preço c/ IVA", "Stock"], m.map(function (x) {
         var p = x.p;
         return [p.name || "", p.reference || "", p.supplier || "", eur(pPreco(p)), p.stockEnabled ? String(Number(p.stockQty) || 0) : "sem controlo"];
@@ -1591,7 +1602,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     var tipo = r.tipo === "ordem" ? "Ordem" : r.tipo === "consulta" ? "Consulta" : "Conversa";
     $("r-tipo").textContent = tipo;
     $("r-titulo").textContent = S(r.titulo) || "Sem título";
-    $("r-resposta").textContent = S(r.resposta);
+    $("r-resposta").textContent = S(r.consulta_produto) ? "Resultado da pesquisa nos Produtos para «" + S(r.consulta_produto) + "»:" : S(r.resposta);
     var cl = r.cliente || {}, txt = current && !current.nFotos ? current.texto : "";
     function setF(id, v) { v = S(v); if (!cont || v) $(id).value = v; }
     setF("c-nome", soDito(S(cl.existente) || S(cl.nome), txt));
