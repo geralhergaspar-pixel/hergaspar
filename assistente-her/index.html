@@ -388,7 +388,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       </div>
       <p class="note" id="bk-note"></p>
     </section>
-    <p class="note" style="text-align:center">Assistente HER · versão 10</p>
+    <p class="note" style="text-align:center">Assistente HER · versão 10.1</p>
   </main>
 </div>
 </div>
@@ -1329,6 +1329,36 @@ a.btn { color: var(--ink); text-decoration: none; }
       updHint(); return;
     }
     var cs = candidatos(f.nome, f.tel, f.email, f.nif);
+    var temTel = splitList(f.tel).length > 0, fiavel = !gWanted() || !!gContacts;
+    if (cs.length && f.nome && temTel) {
+      var navisos = 0;
+      cs.forEach(function (x) {
+        if (navisos >= 3) return;
+        var mn = x.motivos.indexOf("nome igual") >= 0 || x.motivos.indexOf("nome parecido") >= 0, mt = x.motivos.indexOf("telefone") >= 0;
+        var av = null;
+        if (mn && !mt) {
+          av = el("div", "acao"); av.appendChild(el("strong", null, "⚠ Encontrei «" + x.c.nome + "», mas o número " + f.tel + " não está na ficha."));
+          var bj = el("button", "btn small primary", "Juntar este número à ficha"); bj.type = "button"; bj.onclick = function () { escolher(x.c); }; av.appendChild(bj);
+        } else if (mt && !mn) {
+          av = el("div", "acao"); av.appendChild(el("strong", null, "⚠ O número " + f.tel + " já pertence a «" + x.c.nome + "». Você disse «" + f.nome + "»."));
+          var be = el("button", "btn small primary", "É o " + x.c.nome); be.type = "button"; be.onclick = function () { escolher(x.c); }; av.appendChild(be);
+          var bo = el("button", "btn small", "É outra pessoa, criar novo"); bo.type = "button"; bo.onclick = function () { selCand = "novo"; renderCands(); }; av.appendChild(bo);
+        }
+        if (av) { navisos++; box.appendChild(av); }
+      });
+    }
+    if (!cs.length && (f.nome || temTel) && fiavel) {
+      var cb = el("div", "acao");
+      cb.appendChild(el("strong", null, "Não encontrei ninguém com este nome nem com este número."));
+      var bcr = el("button", "btn primary", "Criar contacto"); bcr.type = "button";
+      var cm = el("span", "hint");
+      bcr.onclick = function () {
+        if (!$("c-nome").value.trim()) { cm.textContent = "Diga o nome da pessoa para criar o contacto."; $("c-nome").focus(); return; }
+        if (!gWanted()) { cm.textContent = "Ligue a Google nas Definições para criar o contacto nos Contactos."; return; }
+        guardarCliente({ auto: true });
+      };
+      cb.appendChild(bcr); cb.appendChild(cm); box.appendChild(cb);
+    }
     if (cs.length) {
       box.appendChild(el("div", "hint", cs.length === 1 ? "Encontrei este. É ele?" : "Qual é?"));
       cs.forEach(function (x) {
@@ -1344,7 +1374,9 @@ a.btn { color: var(--ink); text-decoration: none; }
   function autoEscolher() {
     selCand = null;
     var f = lerCampos(), cs = candidatos(f.nome, f.tel, f.email, f.nif), fortes = cs.filter(function (x) { return x.forte; });
-    if (fortes.length === 1 && cs.length >= 1 && (fortes[0].motivos.length > 1 || fortes[0].motivos[0] !== "nome igual" || cs.length === 1)) escolher(fortes[0].c); else renderCands();
+    var okA = fortes.length === 1 && cs.length >= 1 && (fortes[0].motivos.length > 1 || fortes[0].motivos[0] !== "nome igual" || cs.length === 1);
+    if (okA && f.nome && splitList(f.tel).length) { var mm = fortes[0].motivos; okA = mm.indexOf("telefone") >= 0 && (mm.indexOf("nome igual") >= 0 || mm.indexOf("nome parecido") >= 0); }
+    if (okA) escolher(fortes[0].c); else renderCands();
   }
 
   /* ---- Produtos (stock) ---- */
@@ -1730,7 +1762,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     var acoes = Array.isArray(r.acoes) ? r.acoes : [];
     var temOrc = acoes.some(function (a) { return a && a.tipo === "orcamento"; });
     var temCli = !!($("c-nome").value.trim() || $("c-tel").value.trim() || $("c-email").value.trim());
-    var mostrarCli = r.tipo === "conversa" || (temOrc && temCli) || (cont && !$("r-cliente-box").hidden);
+    var mostrarCli = r.tipo === "conversa" || (temOrc && temCli) || (temCli && r.tipo !== "consulta") || (cont && !$("r-cliente-box").hidden);
     $("r-cliente-box").hidden = !mostrarCli;
     $("btn-mostrar-cli").hidden = mostrarCli || r.tipo === "consulta" || !temCli;
     $("btn-guardar").hidden = r.tipo === "consulta"; $("btn-guardar").disabled = false;
@@ -1857,6 +1889,8 @@ a.btn { color: var(--ink); text-decoration: none; }
     else if (!selCand && nome) {
       ex = exatoCliente(nome);
       var cs = candidatos(nome, dados.telefone, dados.email, dados.nif);
+      var temT = splitList(dados.telefone).length > 0;
+      if (cs.length && temT && !cs.some(function (x) { return x.motivos.indexOf("telefone") >= 0 && (x.motivos.indexOf("nome igual") >= 0 || x.motivos.indexOf("nome parecido") >= 0); })) { note.textContent = "Veja o aviso ⚠ acima: o nome e o número não batem certo com a mesma ficha. Escolha uma opção."; renderCands(); return; }
       if (cs.length && (!ex || cs.filter(function (x) { return x.forte; }).length > 1)) { note.textContent = "Há clientes que podem ser este. Escolha qual é, ou carregue em «É contacto novo»."; renderCands(); return; }
     }
     dados.codOrc = ex ? ex.codOrc || "" : orcRef ? orcRef.codOrc : "";
@@ -1894,7 +1928,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       if (extra) setStatus(extra.trim(), /Atenção/.test(extra));
       if (opts.auto && cliente && !ex) {
         ultimoAuto = { id: cliente.id, regId: regId, google: google };
-        note.textContent = "✓ Contacto «" + cliente.nome + "» criado" + (google ? " nos Contactos da Google" : "") + ". Agora pode abrir o orçamento.";
+        note.textContent = "✓ Contacto «" + cliente.nome + "» criado" + (google ? " nos Contactos da Google" : "") + "." + ((current && current.r && Array.isArray(current.r.acoes) && current.r.acoes.some(function (x) { return x && x.tipo === "orcamento"; })) ? " Agora pode abrir o orçamento." : "");
         $("btn-guardar").hidden = true; $("btn-undo-cli").hidden = false; $("btn-undo-cli").disabled = false; renderFiltro(); renderRegistos();
         return;
       }
