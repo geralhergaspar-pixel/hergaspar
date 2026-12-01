@@ -1141,7 +1141,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   function novaNota() {
     if (want) stopRec(); flushAtiva();
     var a = notaAtiva();
-    if (a && !a.texto.trim() && !(a.fotosMem || []).length && !a.thread.length) { $("texto").focus(); return; }
+    if (a && !a.texto.trim() && !(a.fotosMem || []).length && !a.thread.length && !(a.feitos || []).length && !a.res) { $("texto").focus(); return; }
     var n = novaNotaObj(); notas.lista.push(n); notas.ativa = n.id; saveNotas(); mostrarNota(); $("texto").focus();
   }
   function apagarNota() {
