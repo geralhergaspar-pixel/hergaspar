@@ -310,10 +310,12 @@ a.btn { color: var(--ink); text-decoration: none; }
         <button class="btn primary" id="btn-guardar" type="button" style="margin-left:0">Guardar registo</button>
         <button class="btn danger" id="btn-undo-cli" type="button" hidden>Desfazer (apagar este contacto)</button>
         <button class="btn" id="btn-repor" type="button">Repor texto na folha</button>
+        <button class="btn" id="btn-k-abrir" type="button" hidden>Pedir mais sobre isto</button>
         <button class="btn" id="btn-descartar" type="button">Descartar</button>
       </div>
       <p class="note" id="save-note"></p>
       <div id="k-box" class="stack" hidden>
+        <p class="note">O assistente lembra-se deste resultado. Diga o que quer a seguir.</p>
         <div id="k-hist" class="khist"></div>
         <div class="field"><label for="k-msg">Continuar a conversa</label><textarea id="k-msg" rows="3" placeholder="Diga ou escreva o que quer a seguir (ex.: responde-lhe a dizer que vou lá quinta às 10)"></textarea></div>
         <div class="thumbs" id="k-thumbs"></div>
@@ -388,7 +390,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       </div>
       <p class="note" id="bk-note"></p>
     </section>
-    <p class="note" style="text-align:center">Assistente HER · versão 10.3</p>
+    <p class="note" style="text-align:center">Assistente HER · versão 10.5</p>
   </main>
 </div>
 </div>
@@ -450,7 +452,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   var G_SCOPES = ["https://www.googleapis.com/auth/contacts", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/calendar.events"];
   var PF = "names,phoneNumbers,emailAddresses,addresses,biographies,organizations,userDefined";
   var K_GID = "her.gid", K_GON = "her.gon";
-  var GMAIL = "https://mail.google.com/mail/u/" + encodeURIComponent(G_HINT) + "/";
+  var GMAIL = "https://mail.google.com/mail/u/0/";
   var gTok = null, gExp = 0, gContacts = null, gAt = 0;
   function gid() { return (lsGet(K_GID) || DEFAULT_GID).trim(); }
   function gWanted() { return lsGet(K_GON) === "1" && !!gid(); }
@@ -988,6 +990,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       "{\"tipo\":\"conversa|ordem|consulta\",",
       " \"cliente\":{\"nome\":string|null (nome da pessoa),\"empresa\":string|null,\"contacto\":string|null (pessoa de contacto, se o cliente for uma empresa),\"nif\":string|null (9 algarismos),\"telefone\":string|null (vários separados por ;),\"email\":string|null (vários separados por ;),\"morada\":string|null,\"existente\":string|null},",
       " \"consulta_cliente\":string|null (nome tal como foi dito, quando o utilizador pergunta pelo telefone, email, morada, NIF ou histórico de uma pessoa),",
+      " \"consulta_numero\":string|null (número de telefone, quando o utilizador pergunta de quem é esse número; nesse caso tipo=consulta),",
       " \"consulta_produto\":string|null (descrição do artigo, se o utilizador quer saber preço ou stock de um artigo; nesse caso tipo=consulta),",
       " \"pesquisa_email\":null|{\"query\":string (palavras-chave simples do pedido, ex.: Omicom ou \"José Carlos\"; sem limites de datas e sem from:/to: a não ser que o utilizador diga de quem ou até quando),\"objetivo\":\"resumir|responder\"},",
       " \"titulo\":string (curto, até 70 caracteres),",
@@ -1370,8 +1373,12 @@ a.btn { color: var(--ink); text-decoration: none; }
       box.appendChild(el("div", "cand-sel", "Cliente: " + c.nome + (c.empresa ? " (" + c.empresa + ")" : "") + (candDesc(c) ? " — " + candDesc(c) : "")));
       var h = histLinhas(c);
       if (h.length) { var pre = el("pre", "hist", "Últimas notas:\n" + h.join("\n")); box.appendChild(pre); }
+      telsOf(c).forEach(function (t, i, arr) {
+        var bl = linkBtn(arr.length > 1 ? "Ligar " + t : "Ligar", "tel:" + t.replace(/[^\d+]/g, ""));
+        bl.removeAttribute("target"); bl.removeAttribute("rel"); box.appendChild(bl);
+      });
       var bw = el("button", "btn small", "Mensagem WhatsApp"); bw.type = "button";
-      bw.onclick = function () { $("k-msg").value = "Escreve uma mensagem de WhatsApp para " + c.nome + (telsOf(c)[0] ? " (" + telsOf(c)[0] + ")" : "") + " a dizer que "; $("k-box").hidden = false; $("k-msg").scrollIntoView({ behavior: "smooth", block: "center" }); $("k-msg").focus(); };
+      bw.onclick = function () { $("k-msg").value = "Escreve uma mensagem de WhatsApp para " + c.nome + (telsOf(c)[0] ? " (" + telsOf(c)[0] + ")" : "") + " a dizer que "; kToggle(true); $("k-msg").scrollIntoView({ behavior: "smooth", block: "center" }); $("k-msg").focus(); };
       box.appendChild(bw);
       var b2 = el("button", "btn small", "Não é este"); b2.type = "button"; b2.onclick = function () { selCand = null; renderCands(); }; box.appendChild(b2);
       updHint(); return;
@@ -1645,7 +1652,9 @@ a.btn { color: var(--ink); text-decoration: none; }
       content.push({ type: "text", text: texto || "(sem texto; ver as fotografias)" });
       var out = await claude(systemPrompt(texto), content, 2500);
       var r = parseJson(out);
+      garantirNumero(r, texto);
       if (r.tipo === "consulta" && r.consulta_cliente) { r.resposta = await consultar(r.consulta_cliente, r.resposta); }
+      else if (r.tipo === "consulta" && S(r.consulta_numero)) { r.resposta = await consultarNumero(r.consulta_numero); }
       garantirEmail(r, texto);
       if (r.pesquisa_email && typeof r.pesquisa_email === "object" && S(r.pesquisa_email.query)) {
         if (gValid()) { setStatus("A pesquisar no Gmail..."); await pesquisarEmail(r, texto); }
@@ -1671,6 +1680,11 @@ a.btn { color: var(--ink); text-decoration: none; }
     var out = await claude("Resumes em português de Portugal, de forma clara e por ordem cronológica, o histórico de um cliente a partir das notas da ficha de contacto e dos registos dados. As notas e os registos podem repetir as mesmas conversas: não repitas. Não inventes nada. Máximo 8 linhas.", "Cliente: " + c.nome + "\n\nNotas da ficha:\n" + notas.slice(-20000) + "\n\nRegistos:\n" + corpo, 900);
     return out.trim();
   }
+  function kToggle(on) { $("k-box").hidden = !on; $("btn-k-abrir").textContent = on ? "Fechar" : "Pedir mais sobre isto"; }
+  $("btn-k-abrir").addEventListener("click", function () {
+    var abrir = $("k-box").hidden; kToggle(abrir);
+    if (abrir) { $("k-msg").scrollIntoView({ behavior: "smooth", block: "center" }); $("k-msg").focus(); }
+  });
   function renderHist() {
     var h = $("k-hist"); h.textContent = ""; if (!current || !current.hist || !current.hist.length) return;
     h.appendChild(el("div", "hint", "Conversa até agora"));
@@ -1691,7 +1705,9 @@ a.btn { color: var(--ink); text-decoration: none; }
       var out = await claudeChat(systemPrompt(current.texto + " " + msg), msgs, 2500);
       var r2 = parseJson(out);
       fichasAtuais = [];
+      garantirNumero(r2, msg);
       if (r2.tipo === "consulta" && r2.consulta_cliente) { r2.resposta = await consultar(r2.consulta_cliente, r2.resposta); }
+      else if (r2.tipo === "consulta" && S(r2.consulta_numero)) { r2.resposta = await consultarNumero(r2.consulta_numero); }
       garantirEmail(r2, msg);
       if (r2.pesquisa_email && typeof r2.pesquisa_email === "object" && S(r2.pesquisa_email.query)) {
         if (gValid()) { setStatus("A pesquisar no Gmail..."); await pesquisarEmail(r2, current.texto + " " + msg); }
@@ -1709,6 +1725,19 @@ a.btn { color: var(--ink); text-decoration: none; }
   }
   $("btn-k-enviar").addEventListener("click", continuar);
   twoStep($("btn-k-limpar"), "Confirmar: apagar", function () { $("k-msg").value = ""; kFotos = []; drawThumbs(); });
+  function garantirNumero(r, texto) {
+    if (!r || (Array.isArray(r.acoes) && r.acoes.length)) return;
+    var m = String(texto || "").match(/\+?\d[\d\s.\-]{7,}\d/);
+    if (!m || digits9(m[0]).length !== 9) return;
+    if (!/quem|identific|este n[úu]mero|esse n[úu]mero|n[úu]mero de/i.test(texto)) return;
+    r.tipo = "consulta"; if (!S(r.consulta_numero)) r.consulta_numero = m[0].trim();
+  }
+  async function consultarNumero(num) {
+    var cs = candidatos("", num, "", "", 8); fichasAtuais = cs;
+    var onde = "nos Contactos da Google" + (orcOn() ? " e nos clientes dos Orçamentos" : "");
+    if (!cs.length) return "Não encontrei nenhum contacto com o número «" + num + "» " + onde + "." + ((gWanted() && gContacts) ? gNotaLista() : " A Google não está ligada: ligue-a nas Definições para pesquisar os seus contactos.");
+    return (cs.length === 1 ? "Encontrei 1 contacto com o número «" + num + "»." : "Encontrei " + cs.length + " contactos com o número «" + num + "».") + " Veja em baixo." + gNotaLista();
+  }
   async function consultar(nome, fallback) {
     var cs = candidatos(nome, "", "", "", 8); fichasAtuais = cs;
     var onde = "nos Contactos da Google" + (orcOn() ? " e nos clientes dos Orçamentos" : "");
@@ -1830,14 +1859,14 @@ a.btn { color: var(--ink); text-decoration: none; }
     acoes.forEach(function (a) { var n = renderAcao(a); if (n) box.appendChild(n); });
     $("r-acoes-box").hidden = !box.childNodes.length;
     var fb = $("r-fichas"); fb.textContent = "";
-    if (r.tipo === "consulta" && S(r.consulta_cliente)) { fichasAtuais.forEach(function (x) { fb.appendChild(ficha(x)); }); }
+    if (r.tipo === "consulta" && (S(r.consulta_cliente) || S(r.consulta_numero))) { fichasAtuais.forEach(function (x) { fb.appendChild(ficha(x)); }); }
     fb.hidden = !fb.childNodes.length;
     var eb = $("r-emails"); eb.textContent = ""; renderEmails(r, eb); eb.hidden = !eb.childNodes.length;
     $("r-prod").hidden = true; $("r-prod").textContent = "";
     mostrarArtigos(acoes.filter(function (a) { return a && a.tipo === "artigo"; }));
     if (S(r.consulta_produto) && !(opts && opts.restore)) consultaProduto(S(r.consulta_produto));
     $("save-note").textContent = r.tipo === "consulta" ? "" : (r.tipo === "conversa" ? "Confirme o cliente e carregue em Guardar registo." : "Pode guardar esta ordem no registo diário se quiser.");
-    renderHist(); $("k-box").hidden = false;
+    renderHist(); if (!cont || r.tipo === "consulta") kToggle(false); $("btn-k-abrir").hidden = r.tipo === "consulta";
     $("result").hidden = false;
     if (!(opts && opts.restore)) $("result").scrollIntoView({ behavior: "smooth", block: "start" });
     if (!(opts && opts.restore) && !cont && temOrc && temCli && !selCand && gWanted() && gValid() && gContacts && $("c-nome").value.trim() && !candidatos($("c-nome").value.trim(), $("c-tel").value, $("c-email").value, $("c-nif").value).length) {
