@@ -230,6 +230,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     </button>
   </header>
 
+  <div class="status" id="g-banner" hidden style="border-left-color:#c2410c"><strong>A ligação à Google expirou.</strong> Sem ela não consigo pesquisar emails, marcar no Calendário nem ler os contactos mais recentes. <span id="g-banner-pend"></span> <button class="btn small primary" id="btn-g-agora" type="button" style="margin-left:8px">Ligar agora</button> <span class="hint" id="g-banner-msg"></span></div>
   <!-- ===== Folha ===== -->
   <main id="v-main" class="shell" style="gap:18px">
     <section class="sheet" aria-label="Folha">
@@ -245,7 +246,7 @@ a.btn { color: var(--ink); text-decoration: none; }
         <span class="timer" id="timer" hidden>00:00</span>
         <button class="btn" id="btn-foto" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8.5-8.5"/></svg> Juntar ficheiro</button>
         <button class="btn" id="btn-pensar" type="button">Discutir</button>
-        <button class="btn danger" id="btn-limpar" type="button">Apagar</button>
+        <button class="btn danger" id="btn-limpar" type="button">Descartar</button>
         <input type="file" id="file" accept="image/*,application/pdf" multiple hidden>
         <button class="btn primary" id="btn-enviar" type="button">Assistente</button>
       </div>
@@ -291,6 +292,7 @@ a.btn { color: var(--ink); text-decoration: none; }
         <datalist id="lista-clientes"></datalist>
       </div>
       <div id="r-fichas" class="stack" hidden></div>
+      <div id="r-emails" class="stack" hidden></div>
       <div id="r-prod" hidden></div>
       <div id="r-artigos" class="stack" hidden>
         <div class="field"><label>Artigos da fatura</label></div>
@@ -386,7 +388,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       </div>
       <p class="note" id="bk-note"></p>
     </section>
-    <p class="note" style="text-align:center">Assistente HER · versão 9.3</p>
+    <p class="note" style="text-align:center">Assistente HER · versão 10</p>
   </main>
 </div>
 </div>
@@ -633,6 +635,8 @@ a.btn { color: var(--ink); text-decoration: none; }
         mails = await gSearchMail(tent[ti][0], tent[ti][1]); usada = tent[ti][0];
       }
       if (!mails.length) { r.resposta = (S(r.resposta) + "\n\nProcurei no Gmail por: " + feitas.map(function (f) { return "«" + f + "»"; }).join(", ") + ". Não encontrei emails. Diga-me outra palavra (nome da empresa, assunto ou email) e procuro outra vez.").trim(); return; }
+      r.emails = mails.map(function (m) { return { threadId: m.threadId, from: m.from, subject: m.subject, date: m.date }; });
+      r.emailQ = usada;
       if (usada !== q) r.resposta = (S(r.resposta) + "\n\n(A pesquisa pedida não deu resultados; alarguei para «" + usada + "».)").trim();
       var corpo = mails.map(function (m, i) {
         return "### Email " + (i + 1) + "\nthreadId: " + m.threadId + "\nDe: " + m.from + "\nPara: " + m.to + "\nData: " + m.date + "\nAssunto: " + m.subject + (m.anexos.length ? "\nAnexos (nomes; não os li): " + m.anexos.join(", ") : "") + "\n\n" + m.body;
@@ -674,9 +678,9 @@ a.btn { color: var(--ink); text-decoration: none; }
   /* calendário */
   async function gCalInsert(a) {
     var d = S(a.data), h = /^\d{2}:\d{2}$/.test(S(a.hora)) ? S(a.hora) : null, p = d.split("-").map(Number);
-    var body = { summary: S(a.titulo) || "Marcação" };
+    var body = { summary: "Por confirmar · " + (S(a.titulo) || "Marcação"), status: "tentative" };
     if (S(a.local)) body.location = S(a.local);
-    if (S(a.notas)) body.description = S(a.notas);
+    var desc = [S(a.notas), S(a._ctx)].filter(Boolean).join("\n\n"); if (desc) body.description = desc;
     var fd = function (ms) { var x = new Date(ms); return x.getUTCFullYear() + "-" + pad(x.getUTCMonth() + 1) + "-" + pad(x.getUTCDate()); };
     if (h) {
       var s = Date.UTC(p[0], p[1] - 1, p[2], +h.slice(0, 2), +h.slice(3)), dur = Math.max(5, Math.min(1440, Number(a.duracao_min) || 60)), e = s + dur * 60000;
@@ -708,26 +712,65 @@ a.btn { color: var(--ink); text-decoration: none; }
       return res && /^https:\/\//.test(res.htmlLink || "") ? linkBtn("Abrir a marcação", res.htmlLink) : null;
     });
   }
-  async function autoCal(a, box, row, l) {
-    var msg = el("span", "hint", "A marcar no seu Calendário..."); box.appendChild(msg);
-    try {
-      var res = await gCalInsert(a);
-      msg.textContent = "✓ Marcado no seu Calendário.";
-      if (res && /^https:\/\//.test(res.htmlLink || "")) row.appendChild(linkBtn("Abrir a marcação", res.htmlLink));
-      if (res && res.id) {
-        var un = el("button", "btn small danger", "Desfazer"); un.type = "button";
-        un.addEventListener("click", async function () {
-          un.disabled = true; msg.textContent = "A apagar...";
-          try { await gAuth(""); await gfetch("https://www.googleapis.com/calendar/v3/calendars/primary/events/" + encodeURIComponent(res.id), { method: "DELETE" }); msg.textContent = "Marcação apagada do Calendário."; un.remove(); var lk = row.querySelector("a"); if (lk) lk.remove(); }
-          catch (e) { msg.textContent = errMsg(e); un.disabled = false; }
-        });
-        row.appendChild(un);
+  function dataLonga(a) {
+    try { var q = S(a.data).split("-").map(Number); return new Intl.DateTimeFormat("pt-PT", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(Date.UTC(q[0], q[1] - 1, q[2], 12))); } catch (e) { return S(a.data); }
+  }
+  function calBloco(a, box, row, l) {
+    var msg = el("span", "hint"); box.appendChild(msg);
+    function btn(txt, cls, fn) { var b = el("button", "btn small" + (cls ? " " + cls : ""), txt); b.type = "button"; b.addEventListener("click", fn); return b; }
+    function draw() {
+      row.textContent = ""; var rs = a._res;
+      if (rs && rs.estado !== "apagada") {
+        msg.textContent = rs.estado === "confirmada" ? "✓ Confirmada no seu Calendário." : "✓ Já está no seu Calendário, marcada «por confirmar». Carregue em Confirmar quando puder.";
+        if (/^https:\/\//.test(rs.htmlLink || "")) row.appendChild(linkBtn("Abrir a marcação", rs.htmlLink));
+        if (rs.estado !== "confirmada") row.appendChild(btn("Confirmar", "primary", async function () {
+          this.disabled = true; msg.textContent = "A confirmar...";
+          try { await gAuth(""); await gfetch("https://www.googleapis.com/calendar/v3/calendars/primary/events/" + encodeURIComponent(rs.id), { method: "PATCH", body: { summary: S(a.titulo) || "Marcação", status: "confirmed" } }); rs.estado = "confirmada"; persistRes(); draw(); }
+          catch (e) { msg.textContent = errMsg(e); this.disabled = false; }
+        }));
+        row.appendChild(btn("Desfazer", "danger", async function () {
+          this.disabled = true; msg.textContent = "A apagar...";
+          try { await gAuth(""); await gfetch("https://www.googleapis.com/calendar/v3/calendars/primary/events/" + encodeURIComponent(rs.id), { method: "DELETE" }); rs.estado = "apagada"; persistRes(); draw(); }
+          catch (e) { msg.textContent = errMsg(e); this.disabled = false; }
+        }));
+      } else if (rs) {
+        msg.textContent = "Marcação apagada do Calendário.";
+        row.appendChild(btn("Marcar outra vez", "", function () { a._res = null; marcar(); }));
+      } else if (a._pend) {
+        msg.textContent = "Ainda NÃO está no Calendário (a Google está desligada). Fica guardada nesta nota e entra quando ligar.";
+        row.appendChild(btn("Ligar e marcar", "primary", function () { marcar(); }));
+        if (l) row.appendChild(linkBtn("Abrir no Google Calendar", l));
+      } else if (!gWanted()) {
+        msg.textContent = "Ligue a Google nas Definições para marcar direto no Calendário.";
+        if (l) row.appendChild(linkBtn("Abrir no Google Calendar", l)); else msg.textContent = "Falta a data para marcar.";
       }
-    } catch (e) {
-      msg.textContent = errMsg(e) + " Pode tentar com o botão.";
-      row.appendChild(calBtn(a, box)); row.appendChild(linkBtn("Abrir no Google Calendar", l));
+      if (!row.parentNode) box.appendChild(row);
     }
-    if (!row.parentNode) box.appendChild(row);
+    async function marcar() {
+      msg.textContent = "A marcar no seu Calendário..."; row.textContent = "";
+      try {
+        await gAuth("");
+        var res = await gCalInsert(a);
+        a._res = { id: res && res.id, htmlLink: res && res.htmlLink, estado: "tentativa" }; a._pend = false;
+      } catch (e) { a._pend = true; gBanner(); persistRes(); draw(); msg.textContent += " (" + errMsg(e) + ")"; return; }
+      persistRes(); draw();
+    }
+    box._marcar = marcar;
+    draw();
+    if (!a._res && !a._pend && !restoring && l && gWanted()) marcar();
+    return draw;
+  }
+  async function pendentesCal() {
+    var feitas = 0;
+    for (var i = 0; i < notas.lista.length; i++) {
+      var n = notas.lista[i], acs = (n.res && n.res.r && Array.isArray(n.res.r.acoes)) ? n.res.r.acoes : [];
+      for (var j = 0; j < acs.length; j++) {
+        var a = acs[j]; if (!a || a.tipo !== "calendario" || !a._pend || a._res) continue;
+        try { var res = await gCalInsert(a); a._res = { id: res && res.id, htmlLink: res && res.htmlLink, estado: "tentativa" }; a._pend = false; feitas++; } catch (e) {}
+      }
+    }
+    if (feitas) { saveNotas(); renderNotas(); var an = notaAtiva(); if (an && an.res) mostrarNota(); toast(feitas + (feitas === 1 ? " marcação entrou" : " marcações entraram") + " no Calendário (por confirmar)"); }
+    return feitas;
   }
   function draftBtn(a, box) {
     return gAction("Criar rascunho no Gmail", box, function () { return gDraft(a); }, "Rascunho criado no Gmail (pasta Rascunhos). Nada foi enviado.", function () {
@@ -919,8 +962,8 @@ a.btn { color: var(--ink); text-decoration: none; }
 
   /* ---------------- notas (várias folhas em paralelo) ---------------- */
   var K_NOTAS = "her.notas.v1", notas = { ativa: null, lista: [] }, saveT = null;
-  try { var nd = JSON.parse(lsGet(K_NOTAS) || "null"); if (nd && Array.isArray(nd.lista)) { notas = nd; notas.lista.forEach(function (n) { if (!Array.isArray(n.thread)) n.thread = []; }); } } catch (e) {}
-  function novaNotaObj() { return { id: uid(), texto: "", thread: [], lastSent: "", criada: Date.now() }; }
+  try { var nd = JSON.parse(lsGet(K_NOTAS) || "null"); if (nd && Array.isArray(nd.lista)) { notas = nd; notas.lista.forEach(function (n) { if (!Array.isArray(n.thread)) n.thread = []; if (!Array.isArray(n.feitos)) n.feitos = []; }); } } catch (e) {}
+  function novaNotaObj() { return { id: uid(), texto: "", thread: [], lastSent: "", criada: Date.now(), feitos: [], res: null }; }
   function notaAtiva() { return notas.lista.filter(function (n) { return n.id === notas.ativa; })[0]; }
   function ensureNota() {
     if (!notas.lista.length) { var n = novaNotaObj(); notas.lista.push(n); notas.ativa = n.id; }
@@ -928,7 +971,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   }
   function saveNotas() {
     clearTimeout(saveT);
-    lsSet(K_NOTAS, JSON.stringify({ ativa: notas.ativa, lista: notas.lista.map(function (n) { return { id: n.id, texto: n.texto, thread: n.thread, lastSent: n.lastSent, criada: n.criada, pendente: !!n.pendente }; }) }));
+    lsSet(K_NOTAS, JSON.stringify({ ativa: notas.ativa, lista: notas.lista.map(function (n) { return { id: n.id, texto: n.texto, thread: n.thread, lastSent: n.lastSent, criada: n.criada, pendente: !!n.pendente, feitos: n.feitos || [], res: n.res || null }; }) }));
   }
   /* fotos das notas: guardadas no aparelho (IndexedDB), para continuarem lá depois de fechar a app e sem internet */
   var idb = null;
@@ -982,19 +1025,19 @@ a.btn { color: var(--ink); text-decoration: none; }
   var verTodas = false, menuNota = "";
   function renderNotas() {
     var bar = $("notas-lista"); bar.textContent = "";
-    var q = norm($("f-busca").value), l = notas.lista.slice().reverse().filter(function (n) { return !q || norm(n.texto || "").indexOf(q) >= 0; });
+    var q = norm($("f-busca").value), l = notas.lista.slice().reverse().filter(function (n) { return !q || norm(n.texto || "").indexOf(q) >= 0 || (n.feitos || []).some(function (f) { return norm(f.t).indexOf(q) >= 0; }); });
     var lim = verTodas || q ? l.length : 8;
     l.slice(0, lim).forEach(function (n) {
-      var t = (n.texto || "").trim().replace(/\s+/g, " ").slice(0, 60), on = n.id === notas.ativa;
+      var t = ((n.texto || "").trim() || ((n.feitos && n.feitos[0]) ? n.feitos[0].t : "")).replace(/\s+/g, " ").slice(0, 60), on = n.id === notas.ativa;
       var row = el("div", "nrow" + (on ? " on" : ""));
-      var b = el("button", "nitem", (n.pendente ? "⏳ " : "") + (t || "Nota sem texto")); b.type = "button";
+      var b = el("button", "nitem", (n.pendente ? "⏳ " : "") + (notaTemPend(n) ? "📅 " : "") + ((n.feitos && n.feitos.length) ? "* " : "") + (t || "Nota sem texto")); b.type = "button";
       b.addEventListener("click", function () { showView("main"); if (n.id !== notas.ativa) trocarNota(n.id); menu(false); $("texto").focus(); });
       var m = el("button", "nmore", "···"); m.type = "button"; m.setAttribute("aria-label", "Mais opções da nota");
       m.addEventListener("click", function (e) { e.stopPropagation(); menuNota = menuNota === n.id ? "" : n.id; renderNotas(); });
       row.appendChild(b); row.appendChild(m); bar.appendChild(row);
       if (menuNota === n.id) {
-        var d = el("button", "nmenu", "Apagar nota"); d.type = "button";
-        d.addEventListener("click", function () { menuNota = ""; if (n.id !== notas.ativa) { flushAtiva(); notas.ativa = n.id; } apagarNota(); });
+        var d = el("button", "nmenu", "Descartar nota"); d.type = "button";
+        twoStep(d, "Confirmar: descartar", function () { menuNota = ""; if (n.id !== notas.ativa) { flushAtiva(); notas.ativa = n.id; } apagarNota(); });
         bar.appendChild(d);
       }
     });
@@ -1003,7 +1046,48 @@ a.btn { color: var(--ink); text-decoration: none; }
   function mostrarNota() {
     var n = notaAtiva();
     $("texto").value = n ? n.texto : ""; fotos = n && n.fotosMem ? n.fotosMem.slice() : []; drawThumbs(); $("partial").textContent = "";
-    renderNotas(); renderPensar();
+    renderNotas(); renderPensar(); renderFeitos();
+    if (n && n.res && n.res.r) {
+      current = { texto: n.res.texto, nFotos: n.res.nFotos || 0, fotosBak: [], r: n.res.r, hist: n.res.hist || [], lastQ: n.res.lastQ || "", msgs: n.res.msgs || [], notaId: n.id };
+      restoring = true; try { showResult(n.res.r, { restore: true }); } catch (e) {} restoring = false;
+    } else if (current && current.notaId !== (n && n.id)) { current = null; $("result").hidden = true; }
+  }
+  var restoring = false;
+  function notaById(id) { return notas.lista.filter(function (x) { return x.id === id; })[0]; }
+  function notaTemPend(n) {
+    var acs = (n.res && n.res.r && Array.isArray(n.res.r.acoes)) ? n.res.r.acoes : [];
+    return acs.some(function (a) { return a && a.tipo === "calendario" && (a._pend || (a._res && a._res.estado === "tentativa")); });
+  }
+  function resSnap(c) { return { texto: c.texto, nFotos: c.nFotos, r: c.r, hist: c.hist, lastQ: c.lastQ, msgs: c.msgs }; }
+  function persistRes() {
+    if (!current || !current.notaId) return;
+    var n = notaById(current.notaId); if (!n) return;
+    n.res = resSnap(current); saveNotas(); renderNotas();
+  }
+  function fmtHora(ms) { try { return new Date(ms).toLocaleString("pt-PT", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+  var feitosBox = null;
+  function renderFeitos() {
+    if (!feitosBox) { feitosBox = el("div", "stack"); feitosBox.id = "nota-feitos"; $("texto").parentNode.insertBefore(feitosBox, $("texto")); }
+    feitosBox.textContent = "";
+    var n = notaAtiva(), l = (n && n.feitos) || [];
+    feitosBox.hidden = !l.length; if (!l.length) return;
+    l.forEach(function (f) {
+      var b = el("div", "acao");
+      b.appendChild(el("strong", null, "* " + fmtHora(f.q) + (f.titulo ? " · " + f.titulo : "") + "  (já executado)"));
+      b.appendChild(el("pre", null, f.t));
+      feitosBox.appendChild(b);
+    });
+    feitosBox.appendChild(el("p", "hint", "Escreva abaixo uma nova ordem. As partes com * já foram feitas e não se repetem."));
+  }
+  function fecharOrdem(id, texto, cur) {
+    var n = notaById(id); if (!n) return;
+    n.feitos = n.feitos || [];
+    n.feitos.push({ t: texto || "(ficheiros)", q: Date.now(), titulo: S(cur.r && cur.r.titulo), tipo: S(cur.r && cur.r.tipo) });
+    n.texto = ""; n.fotosMem = []; n.pendente = false; persistFotos(n);
+    n.res = resSnap(cur);
+    saveNotas();
+    if (notas.ativa === id) { $("texto").value = ""; fotos = []; drawThumbs(); }
+    renderNotas(); renderFeitos();
   }
   function trocarNota(id) { if (want) stopRec(); flushAtiva(); notas.ativa = id; saveNotas(); mostrarNota(); }
   function novaNota() {
@@ -1484,14 +1568,14 @@ a.btn { color: var(--ink); text-decoration: none; }
       if (r.tipo === "consulta" && r.consulta_cliente) { r.resposta = await consultar(r.consulta_cliente, r.resposta); }
       if (r.pesquisa_email && typeof r.pesquisa_email === "object" && S(r.pesquisa_email.query)) {
         if (gValid()) { setStatus("A pesquisar no Gmail..."); await pesquisarEmail(r, texto); }
-        else r.resposta = (S(r.resposta) + "\n\nPara pesquisar emails, ligue o Google nas Definições.").trim();
+        else { r.resposta = (S(r.resposta) + "\n\nPara pesquisar emails preciso da ligação à Google: carregue em «Ligar agora» no aviso laranja ou no botão abaixo.").trim(); r._pendEmail = true; }
       }
       if (S(r.consulta_produto)) r.tipo = "consulta";
       r._fichas = undefined;
       current = { texto: texto, nFotos: fotos.length, fotosBak: fotos.slice(), r: r, hist: [], lastQ: texto || "(ficheiros)", msgs: [{ role: "user", content: (texto || "(sem texto)") + (fotos.length ? "\n[" + fotos.length + " ficheiro(s) anexado(s)]" : "") }, { role: "assistant", content: JSON.stringify(r) }] };
       /* a folha fica em branco para a próxima ordem; o texto fica guardado no resultado */
-      consumirNota(notaId);
-      showResult(r);
+      current.notaId = notaId; fecharOrdem(notaId, texto, current);
+      if (notas.ativa === notaId) showResult(r); else { current = null; renderNotas(); }
       if (gProb) setStatus(gErrMsg(gProb) + " Pode continuar, mas para guardar na ficha da Google terá de a ligar de novo.", true); else if (oProb) setStatus("Não consegui ler os clientes dos Orçamentos agora; a identificação usa só os contactos da Google.", true); else setStatus("");
     } catch (e) { if (e && e.code === "net") marcarPendente(notaId); else setStatus(errMsg(e), true); }
     busy = false; this.disabled = false;
@@ -1537,7 +1621,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       current.msgs = msgs.slice(0, -1).concat([{ role: "user", content: msg + (kFotos.length ? "\n[" + kFotos.length + " ficheiro(s) anexado(s)]" : "") }, { role: "assistant", content: JSON.stringify(r2) }]);
       current.texto += "\n\n[Continuação] " + msg;
       current.r = r2; kFotos = []; drawThumbs(); $("k-msg").value = "";
-      showResult(r2, { cont: true }); setStatus("");
+      showResult(r2, { cont: true }); persistRes(); setStatus("");
     } catch (e) { setStatus(errMsg(e), true); }
     busy = false; $("btn-k-enviar").disabled = false;
   }
@@ -1589,6 +1673,11 @@ a.btn { color: var(--ink); text-decoration: none; }
     if (c.src === "orc") l.push("(só nos Orçamentos)");
     if (!telsOf(c).length) l.push("Sem telefone na ficha.");
     box.appendChild(el("pre", null, l.join("\n")));
+    var lr = el("div", "row");
+    if (c.id && String(c.id).indexOf("people/") === 0) lr.appendChild(linkBtn("Abrir contacto na Google", "https://contacts.google.com/person/" + encodeURIComponent(String(c.id).slice(7))));
+    var qm = emsOf(c)[0] || c.nome;
+    lr.appendChild(linkBtn("Ver emails deste contacto", "https://mail.google.com/mail/u/0/#search/" + encodeURIComponent(qm)));
+    box.appendChild(lr);
     telsOf(c).forEach(function (t) {
       var row = el("div", "row"); row.appendChild(el("strong", null, t));
       var a1 = linkBtn("Ligar", "tel:" + t.replace(/[^\d+]/g, "")); a1.removeAttribute("target");
@@ -1596,6 +1685,34 @@ a.btn { color: var(--ink); text-decoration: none; }
       box.appendChild(row);
     });
     return box;
+  }
+  function renderEmails(r, eb) {
+    if (r._pendEmail && current && current.r === r) {
+      var pb = el("button", "btn small primary", "Ligar à Google e pesquisar emails"); pb.type = "button";
+      var pm = el("span", "hint"); 
+      pb.addEventListener("click", async function () {
+        pb.disabled = true; pm.textContent = "A ligar...";
+        try {
+          await gAuth(""); await loadContacts(); gBanner();
+          var q0 = r.pesquisa_email; r._pendEmail = false; pm.textContent = "A pesquisar no Gmail...";
+          await pesquisarEmail(r, current.texto);
+          showResult(r, { cont: true });
+        } catch (e) { pm.textContent = errMsg(e); pb.disabled = false; }
+      });
+      var rw = el("div", "row"); rw.appendChild(pb); rw.appendChild(pm); eb.appendChild(rw);
+    }
+    if (r.emails && r.emails.length) {
+      eb.appendChild(el("strong", null, "Emails encontrados"));
+      r.emails.forEach(function (m) {
+        var row = el("div", "row");
+        var t = el("span", null, (S(m.subject) || "(sem assunto)") + " — " + S(m.from).replace(/<.*>/, "").trim() + (m.date ? " · " + String(m.date).slice(0, 16) : ""));
+        t.style.flex = "1 1 220px"; t.style.minWidth = "0";
+        row.appendChild(t);
+        if (m.threadId) row.appendChild(linkBtn("Abrir email", "https://mail.google.com/mail/u/0/#all/" + encodeURIComponent(m.threadId)));
+        eb.appendChild(row);
+      });
+      var rg = el("div", "row"); rg.appendChild(linkBtn("Abrir o Gmail com esta pesquisa", "https://mail.google.com/mail/u/0/#search/" + encodeURIComponent(S(r.emailQ)))); eb.appendChild(rg);
+    }
   }
   function showResult(r, opts) {
     var cont = !!(opts && opts.cont);
@@ -1625,14 +1742,15 @@ a.btn { color: var(--ink); text-decoration: none; }
     var fb = $("r-fichas"); fb.textContent = "";
     if (r.tipo === "consulta" && S(r.consulta_cliente)) { fichasAtuais.forEach(function (x) { fb.appendChild(ficha(x)); }); }
     fb.hidden = !fb.childNodes.length;
+    var eb = $("r-emails"); eb.textContent = ""; renderEmails(r, eb); eb.hidden = !eb.childNodes.length;
     $("r-prod").hidden = true; $("r-prod").textContent = "";
     mostrarArtigos(acoes.filter(function (a) { return a && a.tipo === "artigo"; }));
-    if (S(r.consulta_produto)) consultaProduto(S(r.consulta_produto));
+    if (S(r.consulta_produto) && !(opts && opts.restore)) consultaProduto(S(r.consulta_produto));
     $("save-note").textContent = r.tipo === "consulta" ? "" : (r.tipo === "conversa" ? "Confirme o cliente e carregue em Guardar registo." : "Pode guardar esta ordem no registo diário se quiser.");
     renderHist(); $("k-box").hidden = false;
     $("result").hidden = false;
-    $("result").scrollIntoView({ behavior: "smooth", block: "start" });
-    if (!cont && temOrc && temCli && !selCand && gWanted() && gValid() && gContacts && $("c-nome").value.trim() && !candidatos($("c-nome").value.trim(), $("c-tel").value, $("c-email").value, $("c-nif").value).length) {
+    if (!(opts && opts.restore)) $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!(opts && opts.restore) && !cont && temOrc && temCli && !selCand && gWanted() && gValid() && gContacts && $("c-nome").value.trim() && !candidatos($("c-nome").value.trim(), $("c-tel").value, $("c-email").value, $("c-nif").value).length) {
       guardarCliente({ auto: true });
     }
   }
@@ -1648,13 +1766,9 @@ a.btn { color: var(--ink); text-decoration: none; }
   });
   ["c-tel", "c-email", "c-nif"].forEach(function (id) { $(id).addEventListener("input", function () { if (!selCand) renderCands(); }); });
   $("btn-mostrar-cli").addEventListener("click", function () { $("r-cliente-box").hidden = false; this.hidden = true; autoEscolher(); });
-  $("btn-descartar").addEventListener("click", function () { current = null; kFotos = []; drawThumbs(); $("k-msg").value = ""; $("result").hidden = true; });
-  $("btn-repor").addEventListener("click", function () {
-    if (!current) return;
-    reporTexto(current.texto, current.fotosBak);
-    current = null; kFotos = []; $("result").hidden = true; $("texto").focus(); toast("Texto reposto numa folha");
-  });
-  twoStep($("btn-limpar"), "Confirmar: apagar", function () {
+  $("btn-descartar").addEventListener("click", function () { persistRes(); current = null; kFotos = []; drawThumbs(); $("k-msg").value = ""; $("result").hidden = true; });
+  $("btn-repor").hidden = true;
+  twoStep($("btn-limpar"), "Confirmar: descartar", function () {
     recNote(""); apagarNota(); setStatus("");
   });
 
@@ -1692,13 +1806,12 @@ a.btn { color: var(--ink); text-decoration: none; }
     var box = el("div", "acao"), row = el("div", "row"), t = a.tipo;
     if (t === "calendario") {
       box.appendChild(el("strong", null, "Marcação: " + (S(a.titulo) || "sem título")));
-      box.appendChild(el("pre", null, [S(a.data), S(a.hora), S(a.local)].filter(Boolean).join(" · ") + (S(a.notas) ? "\n" + S(a.notas) : "")));
+      var dl = /^\d{4}-\d{2}-\d{2}$/.test(S(a.data)) ? dataLonga(a) : "";
+      box.appendChild(el("pre", null, [dl ? dl + (S(a.hora) ? " às " + S(a.hora) : "") : [S(a.data), S(a.hora)].filter(Boolean).join(" "), S(a.local)].filter(Boolean).join(" · ") + (S(a.notas) ? "\n" + S(a.notas) : "")));
+      if (!a._ctx) a._ctx = "Registo do Assistente HER, nota de " + fmtHora(Date.now()) + (current && current.r && S(current.r.resumo) ? ": " + S(current.r.resumo) : "");
       var l = calLink(a);
-      if (l && gWanted() && gValid()) autoCal(a, box, row, l);
-      else {
-        if (l && gWanted()) row.appendChild(calBtn(a, box));
-        if (l) row.appendChild(linkBtn("Abrir no Google Calendar", l)); else box.appendChild(el("span", "soon", "Falta a data para abrir o calendário"));
-      }
+      if (!l) box.appendChild(el("span", "soon", "Falta a data para marcar no calendário. Diga-me o dia e a hora."));
+      else calBloco(a, box, row, l);
     } else if (t === "email") {
       box.appendChild(el("strong", null, "Email: " + (S(a.assunto) || "sem assunto")));
       box.appendChild(el("pre", null, (S(a.para) ? "Para: " + S(a.para) + "\n\n" : "") + S(a.corpo)));
@@ -1866,6 +1979,19 @@ a.btn { color: var(--ink); text-decoration: none; }
     $("key-note").textContent = getKey() ? "Há uma chave guardada neste aparelho." : "Ainda não há chave neste aparelho."; $("bk-note").textContent = "";
     $("s-gid").value = gid(); gStateText();
   }
+  function gBanner() {
+    var on = gWanted() && !gValid(); var b = $("g-banner"); if (b) b.hidden = !on;
+    var np = 0; notas.lista.forEach(function (n) { var acs = (n.res && n.res.r && Array.isArray(n.res.r.acoes)) ? n.res.r.acoes : []; acs.forEach(function (a) { if (a && a.tipo === "calendario" && a._pend && !a._res) np++; }); });
+    var bm = $("g-banner-pend"); if (bm) bm.textContent = np ? " Tem " + np + (np === 1 ? " marcação guardada" : " marcações guardadas") + " à espera de entrar no Calendário." : "";
+  }
+  setInterval(gBanner, 20000); setTimeout(gBanner, 300);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) gBanner(); });
+  $("btn-g-agora").addEventListener("click", async function () {
+    var b = this, m = $("g-banner-msg"); b.disabled = true; m.textContent = "A ligar...";
+    try { await gAuth(""); await loadContacts(); gBanner(); gStateText(); toast("Google ligado"); m.textContent = ""; await pendentesCal(); }
+    catch (e) { m.textContent = gErrMsg(e); }
+    b.disabled = false;
+  });
   function gStateText() {
     var n = $("g-note");
     if (!gWanted()) n.textContent = "Desligado: os clientes ficam só neste aparelho.";
