@@ -1,5 +1,5 @@
 /* Assistente HER: guarda a própria app para abrir sem internet. Nunca guarda chamadas à API. */
-var CACHE = "assistente-her-v16";
+var CACHE = "assistente-her-v17";
 var FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -19,9 +19,17 @@ self.addEventListener("fetch", function (e) {
   if (url.origin !== location.origin) return;
   e.respondWith(
     fetch(req).then(function (res) {
-      var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put(req, copy); });
+      if (res && res.ok && res.status === 200) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(req, copy); }).catch(function () {});
+      }
       return res;
-    }).catch(function () { return caches.match(req).then(function (m) { return m || caches.match("index.html"); }); })
+    }).catch(function () {
+      return caches.match(req).then(function (m) {
+        if (m) return m;
+        if (req.mode === "navigate") return caches.match("index.html");
+        return Response.error();
+      });
+    })
   );
 });

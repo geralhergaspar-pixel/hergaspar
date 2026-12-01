@@ -57,7 +57,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
 .side-head { display: flex; align-items: center; justify-content: space-between; }
 .side-head h2 { font-size: 18px; }
 .side input[type=search] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); width: 100%; }
-.side .row > button { grid-template-columns: 44px minmax(0, 1fr); }
+.side .reg > button { grid-template-columns: 44px minmax(0, 1fr); }
 .side .detail { padding-left: 2px; }
 .topl { display: flex; align-items: center; gap: 10px; }
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; }
@@ -143,7 +143,7 @@ a.btn { color: var(--ink); text-decoration: none; }
 .acao { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
 .acao strong { font-size: 15px; }
 .acao pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; color: var(--muted); }
-.acao .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .cands { display: flex; flex-direction: column; gap: 6px; }
 .cand { display: block; width: 100%; text-align: left; white-space: pre-line; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
 .cand:hover { border-color: var(--accent); }
@@ -166,12 +166,12 @@ a.btn { color: var(--ink); text-decoration: none; }
 .filter select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); max-width: 200px; }
 .day { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 14px 2px 6px; }
 .rows { list-style: none; margin: 0; padding: 0; }
-.row { border-bottom: 1px solid var(--line); }
-.row > button { width: 100%; text-align: left; background: transparent; border: 0; padding: 12px 2px; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 2px 12px; }
-.row .t { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
-.row .w { display: flex; flex-direction: column; min-width: 0; }
-.row .w strong { overflow-wrap: anywhere; }
-.row .w small { color: var(--muted); }
+.reg { border-bottom: 1px solid var(--line); }
+.reg > button { width: 100%; text-align: left; background: transparent; border: 0; padding: 12px 2px; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 2px 12px; }
+.reg .t { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+.reg .w { display: flex; flex-direction: column; min-width: 0; }
+.reg .w strong { overflow-wrap: anywhere; }
+.reg .w small { color: var(--muted); }
 .detail { padding: 0 2px 14px 66px; display: flex; flex-direction: column; gap: 10px; }
 .detail p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .detail details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
@@ -388,7 +388,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       </div>
       <p class="note" id="bk-note"></p>
     </section>
-    <p class="note" style="text-align:center">Assistente HER · versão 10.1</p>
+    <p class="note" style="text-align:center">Assistente HER · versão 10.2</p>
   </main>
 </div>
 </div>
@@ -472,8 +472,18 @@ a.btn { color: var(--ink); text-decoration: none; }
     return "Erro da Google (" + String(c || "desconhecido").replace(/^g/, "") + ")." + m;
   }
 
+  var gPending = null;
   function gAuth(prompt) {
-    return new Promise(function (res, rej) {
+    if (gValid() && prompt !== "consent") return Promise.resolve(gTok);
+    if (gPending) return gPending;
+    gPending = gAuthRaw(prompt).then(function (t) { gPending = null; return t; }, function (e) { gPending = null; throw e; });
+    return gPending;
+  }
+  function gAuthRaw(prompt) {
+    return new Promise(function (res0, rej0) {
+      var done = false, tm = setTimeout(function () { if (!done) { done = true; rej0({ code: "gpopup" }); } }, 120000);
+      var res = function (v) { if (!done) { done = true; clearTimeout(tm); res0(v); } };
+      var rej = function (e) { if (!done) { done = true; clearTimeout(tm); rej0(e); } };
       if (gValid() && prompt !== "consent") { res(gTok); return; }
       if (!gLib()) { rej({ code: "glib" }); return; }
       try {
@@ -757,7 +767,10 @@ a.btn { color: var(--ink); text-decoration: none; }
     }
     box._marcar = marcar;
     draw();
-    if (!a._res && !a._pend && !restoring && l && gWanted()) marcar();
+    if (!a._res && !a._pend && !restoring && l && gWanted()) {
+      if (gValid()) marcar();
+      else { a._pend = true; gBanner(); persistRes(); draw(); }
+    }
     return draw;
   }
   async function pendentesCal() {
@@ -916,6 +929,14 @@ a.btn { color: var(--ink); text-decoration: none; }
     if (c === 404) return "O modelo escolhido não está disponível. Escolha outro nas Definições.";
     if (c === "json") return "O assistente respondeu num formato que não consegui ler. Tente de novo.";
     return "Não foi possível falar com o Claude (erro " + (c || "desconhecido") + ").";
+  }
+  function cleanR(r) {
+    var o = {}; Object.keys(r || {}).forEach(function (k) {
+      if (k.charAt(0) === "_" || k === "emails" || k === "emailQ") return;
+      if (k === "acoes" && Array.isArray(r[k])) { o[k] = r[k].map(function (a) { var x = {}; Object.keys(a || {}).forEach(function (kk) { if (kk.charAt(0) !== "_") x[kk] = a[kk]; }); return x; }); }
+      else o[k] = r[k];
+    });
+    return o;
   }
   function parseJson(t) {
     var a = t.indexOf("{"), b = t.lastIndexOf("}");
@@ -1604,7 +1625,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       }
       if (S(r.consulta_produto)) r.tipo = "consulta";
       r._fichas = undefined;
-      current = { texto: texto, nFotos: fotos.length, fotosBak: fotos.slice(), r: r, hist: [], lastQ: texto || "(ficheiros)", msgs: [{ role: "user", content: (texto || "(sem texto)") + (fotos.length ? "\n[" + fotos.length + " ficheiro(s) anexado(s)]" : "") }, { role: "assistant", content: JSON.stringify(r) }] };
+      current = { texto: texto, nFotos: fotos.length, fotosBak: fotos.slice(), r: r, hist: [], lastQ: texto || "(ficheiros)", msgs: [{ role: "user", content: (texto || "(sem texto)") + (fotos.length ? "\n[" + fotos.length + " ficheiro(s) anexado(s)]" : "") }, { role: "assistant", content: JSON.stringify(cleanR(r)) }] };
       /* a folha fica em branco para a próxima ordem; o texto fica guardado no resultado */
       current.notaId = notaId; fecharOrdem(notaId, texto, current);
       if (notas.ativa === notaId) showResult(r); else { current = null; renderNotas(); }
@@ -1650,7 +1671,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       if (S(r2.consulta_produto)) r2.tipo = "consulta";
       current.hist.push({ q: current.lastQ, a: S(current.r.resposta) });
       current.lastQ = msg || "(ficheiros)";
-      current.msgs = msgs.slice(0, -1).concat([{ role: "user", content: msg + (kFotos.length ? "\n[" + kFotos.length + " ficheiro(s) anexado(s)]" : "") }, { role: "assistant", content: JSON.stringify(r2) }]);
+      current.msgs = msgs.slice(0, -1).concat([{ role: "user", content: msg + (kFotos.length ? "\n[" + kFotos.length + " ficheiro(s) anexado(s)]" : "") }, { role: "assistant", content: JSON.stringify(cleanR(r2)) }]);
       current.texto += "\n\n[Continuação] " + msg;
       current.r = r2; kFotos = []; drawThumbs(); $("k-msg").value = "";
       showResult(r2, { cont: true }); persistRes(); setStatus("");
@@ -1990,7 +2011,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     var ul = null, dia = "";
     regs.forEach(function (r) {
       if (r.data !== dia) { dia = r.data; box.appendChild(el("div", "day", diaLabel(dia))); ul = el("ul", "rows"); box.appendChild(ul); }
-      var li = el("li", "row"), b = el("button"); b.type = "button"; b.setAttribute("aria-expanded", "false");
+      var li = el("li", "reg"), b = el("button"); b.type = "button"; b.setAttribute("aria-expanded", "false");
       b.appendChild(el("span", "t", r.hora));
       var w = el("span", "w"); w.appendChild(el("strong", null, r.titulo));
       w.appendChild(el("small", null, (r.tipo === "ordem" ? "Ordem" : "Conversa") + (clienteNome(r.clienteId, r.clienteNome) ? " · " + clienteNome(r.clienteId, r.clienteNome) : "")));
