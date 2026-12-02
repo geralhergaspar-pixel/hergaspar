@@ -399,7 +399,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       </div>
       <p class="note" id="bk-note"></p>
     </section>
-    <p class="note" style="text-align:center">Assistente HER · versão 10.7</p>
+    <p class="note" style="text-align:center">Assistente HER · versão 10.8</p>
   </main>
 </div>
 </div>
@@ -463,7 +463,10 @@ a.btn { color: var(--ink); text-decoration: none; }
   var G_DRIVE = "https://www.googleapis.com/auth/drive.appdata", gDriveOk = null;
   var K_GID = "her.gid", K_GON = "her.gon";
   var GMAIL = "https://mail.google.com/mail/u/0/";
-  var gTok = null, gExp = 0, gContacts = null, gAt = 0;
+  var gTok = null, gExp = 0, gContacts = null, gAt = 0, K_GTOK = "her.gtok";
+  /* a ligação à Google sobrevive a bloquear o ecrã ou a fechar a app, enquanto não passar a hora de validade */
+  function gSave() { try { if (gTok) localStorage.setItem(K_GTOK, JSON.stringify({ t: gTok, e: gExp, d: gDriveOk })); else localStorage.removeItem(K_GTOK); } catch (e) {} }
+  (function () { try { var o = JSON.parse(localStorage.getItem(K_GTOK) || "null"); if (o && o.t && Number(o.e) - 30000 > Date.now()) { gTok = o.t; gExp = Number(o.e); gDriveOk = o.d === undefined ? null : o.d; } else localStorage.removeItem(K_GTOK); } catch (e) {} })();
   function gid() { return (lsGet(K_GID) || DEFAULT_GID).trim(); }
   function gWanted() { return lsGet(K_GON) === "1" && !!gid(); }
   function gValid() { return !!gTok && Date.now() < gExp - 30000; }
@@ -507,7 +510,7 @@ a.btn { color: var(--ink); text-decoration: none; }
             var o = window.google.accounts.oauth2;
             if (typeof o.hasGrantedAllScopes === "function" && !o.hasGrantedAllScopes.apply(o, [t].concat(G_SCOPES))) { rej({ code: "gpartial" }); return; }
             gDriveOk = !(typeof o.hasGrantedAllScopes === "function") || !!o.hasGrantedAllScopes(t, G_DRIVE);
-            gTok = t.access_token; gExp = Date.now() + (Number(t.expires_in) || 3600) * 1000; res(gTok);
+            gTok = t.access_token; gExp = Date.now() + (Number(t.expires_in) || 3600) * 1000; gSave(); res(gTok);
           },
           error_callback: function (e) { rej({ code: e && (e.type === "popup_closed" || e.type === "popup_failed_to_open") ? "gpopup" : "gerr", message: e && e.type }); }
         });
@@ -522,7 +525,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     var r;
     try { r = await fetch(url, { method: opt.method || "GET", headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined }); }
     catch (e) { throw { code: "gnet" }; }
-    if (r.status === 401) { gTok = null; throw { code: "g401" }; }
+    if (r.status === 401) { gTok = null; gSave(); throw { code: "g401" }; }
     var j = null; try { j = await r.json(); } catch (e) {}
     if (!r.ok) throw { code: "g" + r.status, message: j && j.error && j.error.message };
     return j;
@@ -2161,7 +2164,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   async function gText(url) {
     if (!gValid()) throw { code: "g401" };
     var r; try { r = await fetch(url, { headers: { authorization: "Bearer " + gTok } }); } catch (e) { throw { code: "gnet" }; }
-    if (r.status === 401) { gTok = null; throw { code: "g401" }; }
+    if (r.status === 401) { gTok = null; gSave(); throw { code: "g401" }; }
     if (!r.ok) { var j = null; try { j = await r.json(); } catch (e) {} throw { code: "g" + r.status, message: j && j.error && j.error.message }; }
     return r.text();
   }
@@ -2212,6 +2215,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) syncSoon(1500); });
   window.addEventListener("online", function () { syncSoon(2000); });
   setInterval(function () { syncSoon(500); }, 300000);
+  syncSoon(2500);
 
   /* renovação automática da ligação à Google: no primeiro toque depois de expirar (ou a menos de 10 min do fim) */
   var gAutoAt = 0, gAutoBusy = false;
@@ -2277,7 +2281,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   });
   twoStep($("btn-g-desligar"), "Confirmar: desligar", function () {
     try { if (gTok && gLib()) window.google.accounts.oauth2.revoke(gTok, function () {}); } catch (e) {}
-    gTok = null; gExp = 0; gContacts = null; lsDel(K_GON); try { localStorage.removeItem("her.gcache"); } catch (e) {}
+    gTok = null; gExp = 0; gSave(); gContacts = null; lsDel(K_GON); try { localStorage.removeItem("her.gcache"); } catch (e) {}
     renderFiltro(); renderRegistos(); gStateText(); toast("Google desligado");
   });
   $("btn-key-ver").addEventListener("click", function () { var i = $("s-key"); var on = i.type === "password"; i.type = on ? "text" : "password"; this.textContent = on ? "Esconder" : "Mostrar"; });
