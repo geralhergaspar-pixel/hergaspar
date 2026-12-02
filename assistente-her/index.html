@@ -230,7 +230,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     </button>
   </header>
 
-  <div class="status" id="g-banner" hidden style="border-left-color:#c2410c"><strong>A ligação à Google expirou.</strong> Sem ela não consigo pesquisar emails, marcar no Calendário nem ler os contactos mais recentes. <span id="g-banner-pend"></span> <button class="btn small primary" id="btn-g-agora" type="button" style="margin-left:8px">Ligar agora</button> <span class="hint" id="g-banner-msg"></span></div>
+  <div class="status" id="g-banner" hidden style="border-left-color:#c2410c"><strong>A ligação à Google expirou.</strong> Sem ela não consigo pesquisar emails, marcar no Calendário nem ler os contactos mais recentes, nem sincronizar os registos com os outros aparelhos. <span id="g-banner-pend"></span> <button class="btn small primary" id="btn-g-agora" type="button" style="margin-left:8px">Ligar agora</button> <span class="hint" id="g-banner-msg"></span></div>
   <!-- ===== Folha ===== -->
   <main id="v-main" class="shell" style="gap:18px">
     <section class="sheet" aria-label="Folha">
@@ -381,8 +381,17 @@ a.btn { color: var(--ink); text-decoration: none; }
     </section>
 
     <section class="card">
+      <h3>Sincronização entre aparelhos</h3>
+      <p class="note">Os registos e os clientes guardados na app ficam também numa pasta privada do seu Google Drive (só esta app a vê) e aparecem nos outros aparelhos ligados à mesma conta Google. Não leva a chave do Claude, as notas em curso nem as fotografias. Sincroniza sozinha quando a ligação à Google está ativa; se estiver expirada, carregue em «Ligar agora».</p>
+      <div class="actions">
+        <button class="btn small primary" id="btn-sync" type="button" style="margin-left:0">Sincronizar agora</button>
+      </div>
+      <p class="note" id="sy-note"></p>
+    </section>
+
+    <section class="card">
       <h3>Cópia de segurança</h3>
-      <p class="note">Os clientes e os registos ficam guardados só neste aparelho. Faça uma cópia de segurança de vez em quando. Para passar os dados de um aparelho para outro, exporte aqui e importe no outro.</p>
+      <p class="note">Os clientes e os registos ficam neste aparelho (e no Google Drive, se a sincronização estiver a funcionar). Faça uma cópia de segurança de vez em quando. Também pode passar os dados para outro aparelho exportando aqui e importando no outro.</p>
       <div class="actions">
         <button class="btn small" id="btn-export" type="button">Exportar</button>
         <button class="btn small" id="btn-import" type="button">Importar</button>
@@ -390,7 +399,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       </div>
       <p class="note" id="bk-note"></p>
     </section>
-    <p class="note" style="text-align:center">Assistente HER · versão 10.5</p>
+    <p class="note" style="text-align:center">Assistente HER · versão 10.7</p>
   </main>
 </div>
 </div>
@@ -414,7 +423,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   var cfg = { modelo: "claude-haiku-5-5", trat: "você" };
   try { var d = JSON.parse(lsGet(K_DATA) || "null"); if (d && Array.isArray(d.clientes) && Array.isArray(d.registos)) db = d; } catch (e) {}
   try { var c = JSON.parse(lsGet(K_CFG) || "null"); if (c) cfg = Object.assign(cfg, c); } catch (e) {}
-  function saveDb() { return lsSet(K_DATA, JSON.stringify(db)); }
+  function saveDb() { var ok = lsSet(K_DATA, JSON.stringify(db)); if (ok) syncSoon(3000); return ok; }
   function saveCfg() { lsSet(K_CFG, JSON.stringify(cfg)); }
   function getKey() { return (lsGet(K_KEY) || "").trim(); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -451,6 +460,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   var G_HINT = "geral.hergaspar@gmail.com";
   var G_SCOPES = ["https://www.googleapis.com/auth/contacts", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/calendar.events"];
   var PF = "names,phoneNumbers,emailAddresses,addresses,biographies,organizations,userDefined";
+  var G_DRIVE = "https://www.googleapis.com/auth/drive.appdata", gDriveOk = null;
   var K_GID = "her.gid", K_GON = "her.gon";
   var GMAIL = "https://mail.google.com/mail/u/0/";
   var gTok = null, gExp = 0, gContacts = null, gAt = 0;
@@ -476,26 +486,27 @@ a.btn { color: var(--ink); text-decoration: none; }
   }
 
   var gPending = null;
-  function gAuth(prompt) {
-    if (gValid() && prompt !== "consent") return Promise.resolve(gTok);
+  function gAuth(prompt, force) {
+    if (gValid() && prompt !== "consent" && !force) return Promise.resolve(gTok);
     if (gPending) return gPending;
-    gPending = gAuthRaw(prompt).then(function (t) { gPending = null; return t; }, function (e) { gPending = null; throw e; });
+    gPending = gAuthRaw(prompt, force).then(function (t) { gPending = null; syncSoon(1500); return t; }, function (e) { gPending = null; throw e; });
     return gPending;
   }
-  function gAuthRaw(prompt) {
+  function gAuthRaw(prompt, force) {
     return new Promise(function (res0, rej0) {
       var done = false, tm = setTimeout(function () { if (!done) { done = true; rej0({ code: "gpopup" }); } }, 120000);
       var res = function (v) { if (!done) { done = true; clearTimeout(tm); res0(v); } };
       var rej = function (e) { if (!done) { done = true; clearTimeout(tm); rej0(e); } };
-      if (gValid() && prompt !== "consent") { res(gTok); return; }
+      if (gValid() && prompt !== "consent" && !force) { res(gTok); return; }
       if (!gLib()) { rej({ code: "glib" }); return; }
       try {
         var tc = window.google.accounts.oauth2.initTokenClient({
-          client_id: gid(), scope: G_SCOPES.join(" "),
+          client_id: gid(), scope: G_SCOPES.concat([G_DRIVE]).join(" "),
           callback: function (t) {
             if (!t || t.error) { rej({ code: t && t.error === "access_denied" ? "gdenied" : "gerr", message: t && t.error }); return; }
             var o = window.google.accounts.oauth2;
             if (typeof o.hasGrantedAllScopes === "function" && !o.hasGrantedAllScopes.apply(o, [t].concat(G_SCOPES))) { rej({ code: "gpartial" }); return; }
+            gDriveOk = !(typeof o.hasGrantedAllScopes === "function") || !!o.hasGrantedAllScopes(t, G_DRIVE);
             gTok = t.access_token; gExp = Date.now() + (Number(t.expires_in) || 3600) * 1000; res(gTok);
           },
           error_callback: function (e) { rej({ code: e && (e.type === "popup_closed" || e.type === "popup_failed_to_open") ? "gpopup" : "gerr", message: e && e.type }); }
@@ -2031,8 +2042,8 @@ a.btn { color: var(--ink); text-decoration: none; }
     if (!ultimoAuto) return; var b = this, u = ultimoAuto; b.disabled = true;
     try {
       if (u.google) { await gAuth(""); await gfetch("https://people.googleapis.com/v1/" + u.id + ":deleteContact", { method: "DELETE" }); gContacts = (gContacts || []).filter(function (c) { return c.id !== u.id; }); }
-      else db.clientes = db.clientes.filter(function (c) { return c.id !== u.id; });
-      db.registos = db.registos.filter(function (x) { return x.id !== u.regId; }); saveDb();
+      else { db.clientes = db.clientes.filter(function (c) { return c.id !== u.id; }); tombAdd("clientes", u.id); }
+      db.registos = db.registos.filter(function (x) { return x.id !== u.regId; }); tombAdd("registos", u.regId); saveDb();
       ultimoAuto = null; $("save-note").textContent = "Contacto apagado. Nada ficou guardado."; b.hidden = true; $("btn-guardar").hidden = false; renderFiltro(); renderRegistos();
     } catch (e) { $("save-note").textContent = errMsg(e); b.disabled = false; }
   });
@@ -2086,19 +2097,145 @@ a.btn { color: var(--ink); text-decoration: none; }
       d.appendChild(el("p", null, r.resumo || "Sem resumo."));
       if (r.texto) { var de = el("details"); de.appendChild(el("summary", null, "Texto completo")); de.appendChild(el("p", null, r.texto)); d.appendChild(de); }
       var del = el("button", "btn small danger", "Apagar registo"); del.type = "button"; del.style.alignSelf = "flex-start";
-      twoStep(del, "Confirmar: apagar", function () { db.registos = db.registos.filter(function (x) { return x.id !== r.id; }); saveDb(); renderRegistos(); toast("Registo apagado"); });
+      twoStep(del, "Confirmar: apagar", function () { db.registos = db.registos.filter(function (x) { return x.id !== r.id; }); tombAdd("registos", r.id); saveDb(); renderRegistos(); toast("Registo apagado"); });
       d.appendChild(del); li.appendChild(d);
       b.addEventListener("click", function () { var open = d.hidden; d.hidden = !open; b.setAttribute("aria-expanded", open ? "true" : "false"); });
       ul.appendChild(li);
     });
   }
 
+  /* ---------------- sincronização entre aparelhos (Google Drive, pasta privada da app) ---------------- */
+  var SY_FILE = "her-dados.json", K_SYAT = "her.sync.at", syncT = null, syncBusy = false, syncAgain = false;
+  function tombs() {
+    if (!db.apagados || typeof db.apagados !== "object") db.apagados = {};
+    ["clientes", "registos", "alias"].forEach(function (k) { if (!db.apagados[k] || typeof db.apagados[k] !== "object") db.apagados[k] = {}; });
+    return db.apagados;
+  }
+  function tombAdd(kind, id) { if (id) tombs()[kind][id] = Date.now(); }
+  function syCanon(p) {
+    var a = (p && p.apagados) || {}, srt = function (o) { var r = {}; Object.keys(o || {}).sort().forEach(function (k) { r[k] = o[k]; }); return r; };
+    var byId = function (x, y) { return String(x.id) < String(y.id) ? -1 : 1; };
+    return JSON.stringify({ c: ((p && p.clientes) || []).slice().sort(byId), r: ((p && p.registos) || []).slice().sort(byId), a: { c: srt(a.clientes), r: srt(a.registos), l: srt(a.alias) } });
+  }
+  function syncMerge(parts) {
+    var T = { clientes: {}, registos: {}, alias: {} }, lim = Date.now() - 180 * 86400000;
+    parts.forEach(function (p) {
+      var a = (p && p.apagados) || {};
+      ["clientes", "registos"].forEach(function (k) { var o = a[k] || {}; Object.keys(o).forEach(function (id) { var ts = Number(o[id]) || 0; if (ts > (T[k][id] || 0)) T[k][id] = ts; }); });
+      var al = a.alias || {}; Object.keys(al).forEach(function (id) { if (!T.alias[id]) T.alias[id] = al[id]; });
+    });
+    var cl = {}, ids = [];
+    parts.forEach(function (p) { ((p && p.clientes) || []).forEach(function (c) { if (!c || !c.id || T.clientes[c.id] || cl[c.id]) return; cl[c.id] = c; ids.push(c.id); }); });
+    var groups = {};
+    ids.forEach(function (id) { var k = norm(cl[id].nome); if (k) (groups[k] = groups[k] || []).push(id); });
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k]; if (g.length < 2) return; var w = g.slice().sort()[0];
+      g.forEach(function (id) {
+        if (id === w) return;
+        Object.keys(cl[id]).forEach(function (f) { if (!cl[w][f] && cl[id][f]) cl[w][f] = cl[id][f]; });
+        T.alias[id] = w; T.clientes[id] = T.clientes[id] || Date.now(); delete cl[id];
+      });
+    });
+    var follow = function (id) { var n = 0; while (id && T.alias[id] && n++ < 6) id = T.alias[id]; return id; };
+    var rg = {}, rs = [];
+    parts.forEach(function (p) { ((p && p.registos) || []).forEach(function (r) {
+      if (!r || !r.id || T.registos[r.id] || rg[r.id]) return;
+      if (r.clienteId && T.alias[r.clienteId]) r.clienteId = follow(r.clienteId);
+      rg[r.id] = 1; rs.push(r);
+    }); });
+    ["clientes", "registos", "alias"].forEach(function (k) { Object.keys(T[k]).forEach(function (id) { if (k !== "alias" && T[k][id] < lim) delete T[k][id]; }); });
+    return { clientes: ids.filter(function (id) { return cl[id]; }).map(function (id) { return cl[id]; }), registos: rs, apagados: T };
+  }
+  function syMsg(t) { var n = $("sy-note"); if (n) n.textContent = t || ""; }
+  function syShow() {
+    var at = Number(lsGet(K_SYAT) || 0);
+    syMsg(at ? "Última sincronização: " + new Date(at).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) + "." : "Ainda não sincronizou neste aparelho.");
+  }
+  function syErr(e) {
+    var c = e && e.code, m = e && e.message ? " (" + String(e.message).slice(0, 140) + ")" : "";
+    if (c === "g403") return "O Google Drive recusou o pedido (403). Confirme que a «Google Drive API» está ativada no projeto da Google e que aceitou a permissão do Drive." + m;
+    if (c === "g401") return "A ligação à Google expirou. Carregue em «Ligar agora» e a sincronização faz-se a seguir.";
+    if (c === "gbad") return "Não consegui ler o ficheiro de sincronização no Drive. Para não perder dados, não alterei nada. Tente de novo daqui a pouco.";
+    return gErrMsg(e);
+  }
+  async function gText(url) {
+    if (!gValid()) throw { code: "g401" };
+    var r; try { r = await fetch(url, { headers: { authorization: "Bearer " + gTok } }); } catch (e) { throw { code: "gnet" }; }
+    if (r.status === 401) { gTok = null; throw { code: "g401" }; }
+    if (!r.ok) { var j = null; try { j = await r.json(); } catch (e) {} throw { code: "g" + r.status, message: j && j.error && j.error.message }; }
+    return r.text();
+  }
+  function syncSoon(ms) {
+    if (!gWanted() || !gValid() || gDriveOk === false) return;
+    clearTimeout(syncT); syncT = setTimeout(function () { syncNow(false); }, ms || 3000);
+  }
+  async function syncNow(manual) {
+    clearTimeout(syncT);
+    if (!gWanted()) { if (manual) syMsg("Ligue primeiro o Google (acima)."); return; }
+    if (!gValid()) { if (manual) syMsg("A ligação à Google expirou. Carregue em «Ligar agora» e a sincronização faz-se a seguir."); return; }
+    if (gDriveOk === false) { if (manual) syMsg("Falta a permissão do Google Drive. Carregue em «Ligar ao Google» e marque todas as caixas."); return; }
+    if (syncBusy) { syncAgain = true; return; }
+    syncBusy = true; if (manual || $("sy-note").textContent) syMsg("A sincronizar...");
+    try {
+      var q = encodeURIComponent("name='" + SY_FILE + "' and trashed=false");
+      var lst = await gfetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=" + q + "&orderBy=createdTime&pageSize=10&fields=files(id,createdTime)");
+      var files = (lst && lst.files) || [], remotes = [];
+      for (var i = 0; i < files.length; i++) {
+        var txt = await gText("https://www.googleapis.com/drive/v3/files/" + files[i].id + "?alt=media"), o = null;
+        if (txt.trim()) { try { o = JSON.parse(txt); } catch (e) { throw { code: "gbad" }; } if (!o || typeof o !== "object") throw { code: "gbad" }; }
+        if (o) remotes.push(o);
+      }
+      var loc = { clientes: db.clientes, registos: db.registos, apagados: tombs() };
+      var antes = syCanon(loc), m = syncMerge([loc].concat(remotes)), depois = syCanon(m);
+      if (antes !== depois) {
+        db.clientes = m.clientes; db.registos = m.registos; db.apagados = m.apagados; lsSet(K_DATA, JSON.stringify(db));
+        renderFiltro(); renderRegistos();
+      }
+      var precisa = !files.length || files.length > 1 || remotes.length !== 1 || syCanon(remotes[0]) !== depois;
+      if (precisa) {
+        var id = files.length ? files[0].id : null;
+        if (!id) { var cr = await gfetch("https://www.googleapis.com/drive/v3/files", { method: "POST", body: { name: SY_FILE, parents: ["appDataFolder"], mimeType: "application/json" } }); id = cr.id; }
+        await gfetch("https://www.googleapis.com/upload/drive/v3/files/" + id + "?uploadType=media", { method: "PATCH", body: { v: 1, em: new Date().toISOString(), clientes: m.clientes, registos: m.registos, apagados: m.apagados } });
+        for (var k = 1; k < files.length; k++) { try { await gfetch("https://www.googleapis.com/drive/v3/files/" + files[k].id, { method: "DELETE" }); } catch (e) {} }
+      }
+      lsSet(K_SYAT, String(Date.now())); syShow();
+      if (manual) toast("Sincronizado");
+    } catch (e) { syMsg(syErr(e)); }
+    finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncSoon(1500); } }
+  }
+  $("btn-sync").addEventListener("click", async function () {
+    var b = this; b.disabled = true;
+    try { if (gWanted() && !gValid()) { syMsg("A ligar à Google..."); await gAuth(""); gBanner(); } await syncNow(true); }
+    catch (e) { syMsg(gErrMsg(e)); }
+    b.disabled = false;
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) syncSoon(1500); });
+  window.addEventListener("online", function () { syncSoon(2000); });
+  setInterval(function () { syncSoon(500); }, 300000);
+
+  /* renovação automática da ligação à Google: no primeiro toque depois de expirar (ou a menos de 10 min do fim) */
+  var gAutoAt = 0, gAutoBusy = false;
+  document.addEventListener("click", function (ev) {
+    if (!gWanted() || !gLib() || gPending || gAutoBusy) return;
+    if (gValid() && gExp - Date.now() > 600000) return;
+    if (Date.now() - gAutoAt < 45000) return;
+    var t = ev.target;
+    if (t && t.closest && t.closest("#btn-rec, #btn-p-rec, #btn-k-rec, #btn-g-ligar, #btn-g-desligar, #btn-g-agora, #btn-sync, #s-gid")) return;
+    gAutoBusy = true; gAutoAt = Date.now();
+    gAuth("", true).then(async function () {
+      gBanner(); gStateText();
+      try { await loadContacts(); } catch (e) {}
+      gStateText();
+      try { await pendentesCal(); } catch (e) {}
+    }).catch(function () { gAutoAt = Date.now() + 75000; }).then(function () { gAutoBusy = false; });
+  }, true);
+
   /* ---------------- definições ---------------- */
   function loadSettings() {
     $("s-key").value = getKey(); $("s-key").type = "password"; $("btn-key-ver").textContent = "Mostrar";
     $("s-modelo").value = cfg.modelo; $("s-trat").value = cfg.trat;
     $("key-note").textContent = getKey() ? "Há uma chave guardada neste aparelho." : "Ainda não há chave neste aparelho."; $("bk-note").textContent = "";
-    $("s-gid").value = gid(); gStateText();
+    $("s-gid").value = gid(); gStateText(); syShow();
   }
   function gBanner() {
     var on = gWanted() && !gValid(); var b = $("g-banner"); if (b) b.hidden = !on;
