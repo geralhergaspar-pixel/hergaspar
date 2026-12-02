@@ -382,7 +382,7 @@ a.btn { color: var(--ink); text-decoration: none; }
 
     <section class="card">
       <h3>Sincronização entre aparelhos</h3>
-      <p class="note">Os registos e os clientes guardados na app ficam também numa pasta privada do seu Google Drive (só esta app a vê) e aparecem nos outros aparelhos ligados à mesma conta Google. Não leva a chave do Claude, as notas em curso nem as fotografias. Sincroniza sozinha quando a ligação à Google está ativa; se estiver expirada, carregue em «Ligar agora».</p>
+      <p class="note">Os clientes e os registos guardados na app aparecem nos outros aparelhos ligados à mesma conta no próprio momento em que são gravados, e em cada aparelho ficam também guardados para funcionar sem internet (as alterações feitas sem internet seguem quando ela voltar). Só a conta geral.hergaspar@gmail.com tem acesso. Não leva a chave do Claude, as notas em curso nem as fotografias. Na primeira vez, carregue em «Sincronizar agora» e escolha essa conta.</p>
       <div class="actions">
         <button class="btn small primary" id="btn-sync" type="button" style="margin-left:0">Sincronizar agora</button>
       </div>
@@ -423,7 +423,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   var cfg = { modelo: "claude-haiku-5-5", trat: "você" };
   try { var d = JSON.parse(lsGet(K_DATA) || "null"); if (d && Array.isArray(d.clientes) && Array.isArray(d.registos)) db = d; } catch (e) {}
   try { var c = JSON.parse(lsGet(K_CFG) || "null"); if (c) cfg = Object.assign(cfg, c); } catch (e) {}
-  function saveDb() { var ok = lsSet(K_DATA, JSON.stringify(db)); if (ok) syncSoon(3000); return ok; }
+  function saveDb() { var ok = lsSet(K_DATA, JSON.stringify(db)); if (ok) syncSoon(600); return ok; }
   function saveCfg() { lsSet(K_CFG, JSON.stringify(cfg)); }
   function getKey() { return (lsGet(K_KEY) || "").trim(); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -504,7 +504,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       if (!gLib()) { rej({ code: "glib" }); return; }
       try {
         var tc = window.google.accounts.oauth2.initTokenClient({
-          client_id: gid(), scope: G_SCOPES.concat([G_DRIVE]).join(" "),
+          client_id: gid(), scope: G_SCOPES.concat([G_DRIVE, "openid", "email", "profile"]).join(" "),
           callback: function (t) {
             if (!t || t.error) { rej({ code: t && t.error === "access_denied" ? "gdenied" : "gerr", message: t && t.error }); return; }
             var o = window.google.accounts.oauth2;
@@ -1260,11 +1260,20 @@ a.btn { color: var(--ink); text-decoration: none; }
 
   var fbApps = {};
   function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = function () { rej(new Error("fb")); }; document.head.appendChild(s); }); }
+  var fbSdkP = null;
+  function loadFbSdk() {
+    if (fbSdkP) return fbSdkP;
+    var B = "https://www.gstatic.com/firebasejs/10.13.0/";
+    fbSdkP = (async function () {
+      if (!window.firebase || !firebase.initializeApp) await loadScript(B + "firebase-app-compat.js");
+      if (!firebase.firestore) await loadScript(B + "firebase-firestore-compat.js");
+      if (!firebase.auth) await loadScript(B + "firebase-auth-compat.js");
+    })();
+    fbSdkP.catch(function () { fbSdkP = null; });
+    return fbSdkP;
+  }
   async function fbDb(which) {
-    if (!window.firebase || !firebase.initializeApp) {
-      await loadScript("https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js");
-      await loadScript("https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js");
-    }
+    await loadFbSdk();
     if (!fbApps[which]) fbApps[which] = firebase.initializeApp(FBCFG[which], "her-" + which);
     return fbApps[which].firestore();
   }
@@ -2150,17 +2159,176 @@ a.btn { color: var(--ink); text-decoration: none; }
     return { clientes: ids.filter(function (id) { return cl[id]; }).map(function (id) { return cl[id]; }), registos: rs, apagados: T };
   }
   function syMsg(t) { var n = $("sy-note"); if (n) n.textContent = t || ""; }
-  function syShow() {
-    var at = Number(lsGet(K_SYAT) || 0);
-    syMsg(at ? "Última sincronização: " + new Date(at).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) + "." : "Ainda não sincronizou neste aparelho.");
+
+  /* ---- tempo real: Firestore do projeto «Assistente HER» ---- */
+  var FB_HER = { apiKey: "AIzaSyA_by58UU7Kw6q0hMwRtgXMsu3BJ9bEoxc", authDomain: "assistente-her.firebaseapp.com", projectId: "assistente-her", storageBucket: "assistente-her.firebasestorage.app", messagingSenderId: "899281839322", appId: "1:899281839322:web:4b7647cffd90790e62b1e3" };
+  var K_FS = "her.fs", K_FSBASE = "her.fs.base", K_FSMIG = "her.fs.mig";
+  var FS = { app: null, auth: null, db: null, user: null, on: false, initing: false, init: false, ready: { c: false, r: false, t: false }, rem: { c: {}, r: {}, t: {} }, base: { c: {}, r: {} }, fl: {}, unsubs: [], connecting: null, last: 0 };
+  function fsWanted() { return gWanted() || lsGet(K_FS) === "1"; }
+  function hsh(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length; }
+  function encId(id) { return encodeURIComponent(String(id)).replace(/\./g, "%2E"); }
+  function decId(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+  function fsLoadBase() { try { var o = JSON.parse(lsGet(K_FSBASE) || "null"); if (o && o.c && o.r) return o; } catch (e) {} return { c: {}, r: {} }; }
+  function fsSaveBase() { lsSet(K_FSBASE, JSON.stringify(FS.base)); }
+  function fsStatus() {
+    var h = FS.last ? new Date(FS.last).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : "";
+    syMsg("Em tempo real · ligado" + (FS.user && FS.user.email ? " como " + FS.user.email : "") + "." + (h ? " Última alteração às " + h + "." : ""));
   }
-  function syErr(e) {
-    var c = e && e.code, m = e && e.message ? " (" + String(e.message).slice(0, 140) + ")" : "";
-    if (c === "g403") return "O Google Drive recusou o pedido (403). Confirme que a «Google Drive API» está ativada no projeto da Google e que aceitou a permissão do Drive." + m;
-    if (c === "g401") return "A ligação à Google expirou. Carregue em «Ligar agora» e a sincronização faz-se a seguir.";
-    if (c === "gbad") return "Não consegui ler o ficheiro de sincronização no Drive. Para não perder dados, não alterei nada. Tente de novo daqui a pouco.";
-    return gErrMsg(e);
+  function fsErr(e) {
+    var c = (e && e.code) || "";
+    if (c === "fsauth") return "Falta entrar na Google para a sincronização em tempo real. Carregue em «Sincronizar agora» e escolha a conta " + G_HINT + ".";
+    if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return "A janela de entrada foi fechada. Carregue em «Sincronizar agora» e conclua a entrada.";
+    if (c === "auth/popup-blocked") return "O navegador bloqueou a janela de entrada. Permita janelas pop-up para este sítio e tente de novo.";
+    if (c === "auth/unauthorized-domain") return "Este endereço não está autorizado no Firebase (Authentication > Configurações > Domínios autorizados).";
+    if (c === "auth/operation-not-allowed") return "O login Google não está ativado no Firebase (Authentication > Método de login).";
+    if (e && e.message === "fb") return "Sem ligação ao Firebase. Verifique a internet; os dados ficam guardados neste aparelho e seguem quando voltar.";
+    return "Não consegui ligar à sincronização em tempo real" + (c ? " (" + c + ")" : "") + ". Os dados ficam guardados neste aparelho.";
   }
+  function fsConnect(manual) {
+    if (FS.connecting) return FS.connecting;
+    var p = (async function () {
+      await loadFbSdk();
+      if (!FS.app) { FS.app = firebase.initializeApp(FB_HER, "her-sync"); FS.auth = FS.app.auth(); FS.db = FS.app.firestore(); }
+      var user = FS.auth.currentUser || await new Promise(function (res) { var u = FS.auth.onAuthStateChanged(function (x) { u(); res(x); }); });
+      if (!user && gValid()) { try { user = (await FS.auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(null, gTok))).user; } catch (e) { user = null; } }
+      if (!user && manual) { var pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({ login_hint: G_HINT }); user = (await FS.auth.signInWithPopup(pr)).user; }
+      if (!user) throw { code: "fsauth" };
+      FS.user = user; lsSet(K_FS, "1");
+      if (!FS.on) fsListen();
+    })();
+    FS.connecting = p;
+    var clr = function () { FS.connecting = null; };
+    p.then(clr, clr);
+    return p;
+  }
+  function fsListen() {
+    FS.on = true; FS.init = false; FS.initing = false; FS.ready = { c: false, r: false, t: false };
+    FS.unsubs.forEach(function (u) { try { u(); } catch (e) {} }); FS.unsubs = [];
+    [["clientes", "c"], ["registos", "r"], ["apagados", "t"]].forEach(function (p) {
+      FS.unsubs.push(FS.db.collection(p[0]).onSnapshot(function (snap) { fsSnap(p[1], snap); }, function (err) {
+        FS.on = false;
+        var c = err && err.code;
+        syMsg(c === "permission-denied" ? "O Firestore recusou o acesso. Confirme que entrou com " + G_HINT + " e que as regras foram publicadas." : "Sem ligação em tempo real" + (c ? " (" + c + ")" : "") + ". Os dados ficam guardados neste aparelho.");
+      }));
+    });
+  }
+  function fsSnap(K, snap) {
+    var changed = false, conflict = false;
+    snap.docChanges().forEach(function (ch) {
+      var d = ch.doc, x = d.data() || {};
+      if (K === "t") {
+        if (ch.type === "removed") { delete FS.rem.t[x.k + "|" + x.id]; return; }
+        if (!x.k || x.id == null) return;
+        FS.rem.t[x.k + "|" + x.id] = { k: x.k, id: x.id, v: x.v };
+        if (FS.init && !d.metadata.hasPendingWrites && fsApplyTomb(x)) changed = true;
+        return;
+      }
+      var id = decId(d.id);
+      if (ch.type === "removed") { delete FS.rem[K][id]; return; }
+      if (typeof x.j !== "string") return;
+      FS.rem[K][id] = x.j;
+      if (!FS.init || d.metadata.hasPendingWrites) return;
+      var r = fsApplyItem(K, id, x.j);
+      if (r === 1) changed = true; else if (r === 2) conflict = true;
+    });
+    if (!snap.metadata.fromCache) FS.ready[K] = true;
+    if (!FS.init) { if (FS.ready.c && FS.ready.r && FS.ready.t) fsInitial(); return; }
+    if (changed) { FS.last = Date.now(); lsSet(K_DATA, JSON.stringify(db)); fsSaveBase(); renderFiltro(); renderRegistos(); fsStatus(); }
+    if (conflict) syncSoon(300);
+  }
+  /* devolve 1 se alterou os dados locais, 2 se há alteração local por enviar (mantém-se a local), 0 se nada */
+  function fsApplyItem(K, id, j) {
+    var kind = K === "c" ? "clientes" : "registos", h = hsh(j);
+    if (FS.base[K][id] === h || tombs()[kind][id]) return 0;
+    var it; try { it = JSON.parse(j); } catch (e) { return 0; }
+    var arr = db[kind], i = -1;
+    for (var n = 0; n < arr.length; n++) if (arr[n] && arr[n].id === id) { i = n; break; }
+    if (i < 0) { arr.push(it); FS.base[K][id] = h; return 1; }
+    var lh = hsh(JSON.stringify(arr[i]));
+    if (lh === h) { FS.base[K][id] = h; return 0; }
+    if (lh === FS.base[K][id]) { arr[i] = it; FS.base[K][id] = h; return 1; }
+    return 2;
+  }
+  function fsApplyTomb(x) {
+    var k = x.k, id = x.id, v = x.v, T = tombs(), ch = false;
+    if (k === "alias") {
+      if (!T.alias[id]) { T.alias[id] = v; db.registos.forEach(function (r) { if (r && r.clienteId === id) { r.clienteId = v; ch = true; } }); }
+      return ch;
+    }
+    if (k !== "clientes" && k !== "registos") return false;
+    if (!T[k][id]) { T[k][id] = v; ch = true; }
+    var n0 = db[k].length; db[k] = db[k].filter(function (it) { return !(it && it.id === id); });
+    if (db[k].length !== n0) ch = true;
+    delete FS.base[k === "clientes" ? "c" : "r"][id];
+    return ch;
+  }
+  async function driveParts() {
+    if (lsGet(K_FSMIG) === "1" || !gValid() || gDriveOk === false) return [];
+    var q = encodeURIComponent("name='" + SY_FILE + "' and trashed=false");
+    var lst = await gfetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=" + q + "&orderBy=createdTime&pageSize=10&fields=files(id,createdTime)");
+    var files = (lst && lst.files) || [], out = [];
+    for (var i = 0; i < files.length; i++) {
+      var txt = await gText("https://www.googleapis.com/drive/v3/files/" + files[i].id + "?alt=media");
+      if (txt.trim()) { var o = JSON.parse(txt); if (o && typeof o === "object") out.push(o); }
+    }
+    lsSet(K_FSMIG, "1");
+    return out;
+  }
+  async function fsInitial() {
+    if (FS.initing || FS.init) return;
+    FS.initing = true;
+    var extra = []; try { extra = await driveParts(); } catch (e) { extra = []; }
+    FS.base = fsLoadBase();
+    var parseAll = function (m) { return Object.keys(m).map(function (id) { try { return JSON.parse(m[id]); } catch (e) { return null; } }).filter(Boolean); };
+    var rem = { clientes: parseAll(FS.rem.c), registos: parseAll(FS.rem.r), apagados: { clientes: {}, registos: {}, alias: {} } };
+    Object.keys(FS.rem.t).forEach(function (k) { var t = FS.rem.t[k]; if (rem.apagados[t.k]) rem.apagados[t.k][t.id] = t.v; });
+    /* o que não mudou neste aparelho desde a última sincronização cede ao que está na nuvem; o que mudou aqui mantém-se */
+    var keep = function (arr, K) { return arr.filter(function (it) { if (!it || !it.id) return false; if (FS.rem[K][it.id] === undefined) return true; return hsh(JSON.stringify(it)) !== FS.base[K][it.id]; }); };
+    var loc = { clientes: keep(db.clientes, "c"), registos: keep(db.registos, "r"), apagados: tombs() };
+    var antes = syCanon({ clientes: db.clientes, registos: db.registos, apagados: tombs() });
+    var m = syncMerge([loc, rem].concat(extra)), depois = syCanon(m);
+    if (antes !== depois) { db.clientes = m.clientes; db.registos = m.registos; db.apagados = m.apagados; lsSet(K_DATA, JSON.stringify(db)); renderFiltro(); renderRegistos(); }
+    [["clientes", "c"], ["registos", "r"]].forEach(function (p) {
+      var nb = {}; db[p[0]].forEach(function (it) { var rj = FS.rem[p[1]][it.id]; if (rj !== undefined && hsh(JSON.stringify(it)) === hsh(rj)) nb[it.id] = hsh(rj); });
+      FS.base[p[1]] = nb;
+    });
+    FS.init = true; FS.initing = false; FS.last = Date.now(); fsSaveBase();
+    fsPush(); fsStatus();
+  }
+  function fsPush() {
+    if (!FS.init || !FS.db) return;
+    var now = Date.now(), ops = [], T = tombs();
+    [["clientes", "c"], ["registos", "r"]].forEach(function (p) {
+      var col = FS.db.collection(p[0]);
+      db[p[0]].forEach(function (it) {
+        if (!it || !it.id || T[p[0]][it.id]) return;
+        var j = JSON.stringify(it), h = hsh(j), key = p[1] + "|" + it.id;
+        if (FS.base[p[1]][it.id] === h || FS.fl[key] === h) return;
+        ops.push({ ref: col.doc(encId(it.id)), set: { j: j, u: now }, K: p[1], id: it.id, h: h, key: key });
+      });
+    });
+    var tcol = FS.db.collection("apagados");
+    ["clientes", "registos", "alias"].forEach(function (k) {
+      Object.keys(T[k]).forEach(function (id) {
+        var v = T[k][id], r = FS.rem.t[k + "|" + id], key = "t|" + k + "|" + id;
+        if ((!r || r.v !== v) && FS.fl[key] !== String(v)) ops.push({ ref: tcol.doc(k + "_" + encId(id)), set: { k: k, id: id, v: v, u: now }, key: key, h: String(v) });
+        if (k !== "alias") { var K = k === "clientes" ? "c" : "r"; if (FS.rem[K][id] !== undefined) ops.push({ ref: FS.db.collection(k).doc(encId(id)), del: true }); }
+      });
+    });
+    for (var i = 0; i < ops.length; i += 400) (function (ch) {
+      var b = FS.db.batch();
+      ch.forEach(function (o) { if (o.key) FS.fl[o.key] = o.h; if (o.del) b.delete(o.ref); else b.set(o.ref, o.set); });
+      b.commit().then(function () {
+        ch.forEach(function (o) { if (o.key) delete FS.fl[o.key]; if (o.K) FS.base[o.K][o.id] = o.h; });
+        FS.last = Date.now(); fsSaveBase(); fsStatus();
+      }, function (e) {
+        ch.forEach(function (o) { if (o.key) delete FS.fl[o.key]; });
+        var c = e && e.code;
+        syMsg(c === "permission-denied" ? "O Firestore recusou a gravação. Confirme que entrou com " + G_HINT + " e que as regras foram publicadas." : "Não consegui enviar as alterações" + (c ? " (" + c + ")" : "") + ". Ficam guardadas neste aparelho e seguem mais tarde.");
+      });
+    })(ops.slice(i, i + 400));
+  }
+  function syShow() { if (FS.init) fsStatus(); else if (!$("sy-note").textContent) syMsg(fsWanted() ? "A ligar à sincronização em tempo real..." : "Ainda não ligou a sincronização em tempo real neste aparelho. Carregue em «Sincronizar agora»."); }
   async function gText(url) {
     if (!gValid()) throw { code: "g401" };
     var r; try { r = await fetch(url, { headers: { authorization: "Bearer " + gTok } }); } catch (e) { throw { code: "gnet" }; }
@@ -2169,49 +2337,22 @@ a.btn { color: var(--ink); text-decoration: none; }
     return r.text();
   }
   function syncSoon(ms) {
-    if (!gWanted() || !gValid() || gDriveOk === false) return;
-    clearTimeout(syncT); syncT = setTimeout(function () { syncNow(false); }, ms || 3000);
+    if (!fsWanted()) return;
+    clearTimeout(syncT); syncT = setTimeout(function () { syncNow(false); }, ms || 600);
   }
   async function syncNow(manual) {
     clearTimeout(syncT);
-    if (!gWanted()) { if (manual) syMsg("Ligue primeiro o Google (acima)."); return; }
-    if (!gValid()) { if (manual) syMsg("A ligação à Google expirou. Carregue em «Ligar agora» e a sincronização faz-se a seguir."); return; }
-    if (gDriveOk === false) { if (manual) syMsg("Falta a permissão do Google Drive. Carregue em «Ligar ao Google» e marque todas as caixas."); return; }
+    if (!manual && !fsWanted()) return;
     if (syncBusy) { syncAgain = true; return; }
-    syncBusy = true; if (manual || $("sy-note").textContent) syMsg("A sincronizar...");
+    syncBusy = true; if (manual) syMsg("A ligar...");
     try {
-      var q = encodeURIComponent("name='" + SY_FILE + "' and trashed=false");
-      var lst = await gfetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=" + q + "&orderBy=createdTime&pageSize=10&fields=files(id,createdTime)");
-      var files = (lst && lst.files) || [], remotes = [];
-      for (var i = 0; i < files.length; i++) {
-        var txt = await gText("https://www.googleapis.com/drive/v3/files/" + files[i].id + "?alt=media"), o = null;
-        if (txt.trim()) { try { o = JSON.parse(txt); } catch (e) { throw { code: "gbad" }; } if (!o || typeof o !== "object") throw { code: "gbad" }; }
-        if (o) remotes.push(o);
-      }
-      var loc = { clientes: db.clientes, registos: db.registos, apagados: tombs() };
-      var antes = syCanon(loc), m = syncMerge([loc].concat(remotes)), depois = syCanon(m);
-      if (antes !== depois) {
-        db.clientes = m.clientes; db.registos = m.registos; db.apagados = m.apagados; lsSet(K_DATA, JSON.stringify(db));
-        renderFiltro(); renderRegistos();
-      }
-      var precisa = !files.length || files.length > 1 || remotes.length !== 1 || syCanon(remotes[0]) !== depois;
-      if (precisa) {
-        var id = files.length ? files[0].id : null;
-        if (!id) { var cr = await gfetch("https://www.googleapis.com/drive/v3/files", { method: "POST", body: { name: SY_FILE, parents: ["appDataFolder"], mimeType: "application/json" } }); id = cr.id; }
-        await gfetch("https://www.googleapis.com/upload/drive/v3/files/" + id + "?uploadType=media", { method: "PATCH", body: { v: 1, em: new Date().toISOString(), clientes: m.clientes, registos: m.registos, apagados: m.apagados } });
-        for (var k = 1; k < files.length; k++) { try { await gfetch("https://www.googleapis.com/drive/v3/files/" + files[k].id, { method: "DELETE" }); } catch (e) {} }
-      }
-      lsSet(K_SYAT, String(Date.now())); syShow();
-      if (manual) toast("Sincronizado");
-    } catch (e) { syMsg(syErr(e)); }
+      await fsConnect(manual);
+      if (FS.init) { fsPush(); if (manual) { fsStatus(); toast("Em tempo real"); } }
+      else if (manual) syMsg("A ligar... a primeira sincronização pode demorar uns segundos.");
+    } catch (e) { syMsg(fsErr(e)); }
     finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncSoon(1500); } }
   }
-  $("btn-sync").addEventListener("click", async function () {
-    var b = this; b.disabled = true;
-    try { if (gWanted() && !gValid()) { syMsg("A ligar à Google..."); await gAuth(""); gBanner(); } await syncNow(true); }
-    catch (e) { syMsg(gErrMsg(e)); }
-    b.disabled = false;
-  });
+  $("btn-sync").addEventListener("click", function () { syncNow(true); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) syncSoon(1500); });
   window.addEventListener("online", function () { syncSoon(2000); });
   setInterval(function () { syncSoon(500); }, 300000);
