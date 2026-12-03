@@ -205,32 +205,27 @@ a.btn { color: var(--ink); text-decoration: none; }
 </head>
 <body>
 <div class="app">
-<aside class="side" id="side" aria-label="Notas e registos">
+<aside class="side" id="side" aria-label="Notas">
   <div class="side-head"><div class="side-brand">Assistente <span>HER</span></div><button class="icon-btn" id="btn-side-x" type="button" aria-label="Fechar">×</button></div>
   <nav class="side-nav">
     <button class="srow" id="btn-nova-nota" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova nota</span></button>
     <button class="srow" id="btn-procurar" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Procurar</span></button>
-    <input type="search" id="f-busca" placeholder="Procurar em notas e registos" autocomplete="off" hidden>
+    <input type="search" id="f-busca" placeholder="Procurar nas notas" autocomplete="off" hidden>
   </nav>
   <button class="sec-t" id="t-notas" type="button" aria-expanded="true"><span>Recentes</span><svg class="chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   <div id="notas-lista" class="nlist"></div>
   <button class="srow more" id="btn-ver-notas" type="button" hidden>Ver todos</button>
-  <button class="sec-t" id="t-regs" type="button" aria-expanded="true"><span>Registos</span><svg class="chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-  <div id="sec-regs">
-    <div class="filter"><select id="f-cliente" aria-label="Filtrar por cliente"><option value="">Todos os clientes</option></select></div>
-    <div id="reg-lista"></div>
-  </div>
 </aside>
 <div class="scrim" id="scrim" hidden></div>
 <div class="shell">
   <header class="top">
-    <div class="topl"><button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir registos" title="Registos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="brand">Assistente <span>HER</span></div></div>
+    <div class="topl"><button class="icon-btn" id="btn-menu" type="button" aria-label="Abrir notas" title="Notas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="brand">Assistente <span>HER</span></div></div>
     <button class="icon-btn" id="btn-settings" aria-label="Definições" title="Definições">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
   </header>
 
-  <div class="status" id="g-banner" hidden style="border-left-color:#c2410c"><strong>A ligação à Google expirou.</strong> Sem ela não consigo pesquisar emails, marcar no Calendário nem ler os contactos mais recentes, nem sincronizar os registos com os outros aparelhos. <span id="g-banner-pend"></span> <button class="btn small primary" id="btn-g-agora" type="button" style="margin-left:8px">Ligar agora</button> <span class="hint" id="g-banner-msg"></span></div>
+  <div class="status" id="g-banner" hidden style="border-left-color:#c2410c"><strong>A ligação à Google precisa de ser renovada.</strong> A Google só a mantém ligada durante uma hora, por segurança. Carregue em Renovar (abre e fecha uma janela da Google). Entretanto, as notas e os clientes continuam a sincronizar entre os aparelhos. <span id="g-banner-pend"></span> <button class="btn small primary" id="btn-g-agora" type="button" style="margin-left:8px">Renovar</button> <span class="hint" id="g-banner-msg"></span></div>
   <!-- ===== Folha ===== -->
   <main id="v-main" class="shell" style="gap:18px">
     <section class="sheet" aria-label="Folha">
@@ -382,7 +377,7 @@ a.btn { color: var(--ink); text-decoration: none; }
 
     <section class="card">
       <h3>Sincronização entre aparelhos</h3>
-      <p class="note">Os clientes e os registos guardados na app aparecem nos outros aparelhos ligados à mesma conta no próprio momento em que são gravados, e em cada aparelho ficam também guardados para funcionar sem internet (as alterações feitas sem internet seguem quando ela voltar). Só a conta geral.hergaspar@gmail.com tem acesso. Não leva a chave do Claude, as notas em curso nem as fotografias. Na primeira vez, carregue em «Sincronizar agora» e escolha essa conta.</p>
+      <p class="note">As notas (o texto, a conversa com o assistente e o que já foi executado, marcado com *) e os clientes aparecem nos outros aparelhos no próprio momento em que são gravados: pode começar uma nota no telemóvel e continuá-la no computador ou no tablet. Em cada aparelho ficam também guardados, para funcionar sem internet (as alterações feitas sem internet seguem quando ela voltar). Só a conta geral.hergaspar@gmail.com tem acesso. Não passam as fotografias nem os ficheiros, nem a chave do Claude. Na primeira vez, carregue em «Sincronizar agora» e escolha essa conta.</p>
       <div class="actions">
         <button class="btn small primary" id="btn-sync" type="button" style="margin-left:0">Sincronizar agora</button>
       </div>
@@ -391,7 +386,7 @@ a.btn { color: var(--ink); text-decoration: none; }
 
     <section class="card">
       <h3>Cópia de segurança</h3>
-      <p class="note">Os clientes e os registos ficam neste aparelho (e no Google Drive, se a sincronização estiver a funcionar). Faça uma cópia de segurança de vez em quando. Também pode passar os dados para outro aparelho exportando aqui e importando no outro.</p>
+      <p class="note">Os clientes e as notas ficam neste aparelho e na nuvem (sincronização em tempo real). Faça uma cópia de segurança de vez em quando. Também pode passar os dados para outro aparelho exportando aqui e importando no outro.</p>
       <div class="actions">
         <button class="btn small" id="btn-export" type="button">Exportar</button>
         <button class="btn small" id="btn-import" type="button">Importar</button>
@@ -463,7 +458,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   var G_DRIVE = "https://www.googleapis.com/auth/drive.appdata", gDriveOk = null;
   var K_GID = "her.gid", K_GON = "her.gon";
   var GMAIL = "https://mail.google.com/mail/u/0/";
-  var gTok = null, gExp = 0, gContacts = null, gAt = 0, K_GTOK = "her.gtok";
+  var gTok = null, gExp = 0, gContacts = null, gAt = 0, K_GTOK = "her.gtok", gFailed = false;
   /* a ligação à Google sobrevive a bloquear o ecrã ou a fechar a app, enquanto não passar a hora de validade */
   function gSave() { try { if (gTok) localStorage.setItem(K_GTOK, JSON.stringify({ t: gTok, e: gExp, d: gDriveOk })); else localStorage.removeItem(K_GTOK); } catch (e) {} }
   (function () { try { var o = JSON.parse(localStorage.getItem(K_GTOK) || "null"); if (o && o.t && Number(o.e) - 30000 > Date.now()) { gTok = o.t; gExp = Number(o.e); gDriveOk = o.d === undefined ? null : o.d; } else localStorage.removeItem(K_GTOK); } catch (e) {} })();
@@ -510,7 +505,7 @@ a.btn { color: var(--ink); text-decoration: none; }
             var o = window.google.accounts.oauth2;
             if (typeof o.hasGrantedAllScopes === "function" && !o.hasGrantedAllScopes.apply(o, [t].concat(G_SCOPES))) { rej({ code: "gpartial" }); return; }
             gDriveOk = !(typeof o.hasGrantedAllScopes === "function") || !!o.hasGrantedAllScopes(t, G_DRIVE);
-            gTok = t.access_token; gExp = Date.now() + (Number(t.expires_in) || 3600) * 1000; gSave(); res(gTok);
+            gTok = t.access_token; gExp = Date.now() + (Number(t.expires_in) || 3600) * 1000; gFailed = false; gSave(); res(gTok);
           },
           error_callback: function (e) { rej({ code: e && (e.type === "popup_closed" || e.type === "popup_failed_to_open") ? "gpopup" : "gerr", message: e && e.type }); }
         });
@@ -820,6 +815,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     var feitas = 0;
     for (var i = 0; i < notas.lista.length; i++) {
       var n = notas.lista[i], acs = (n.res && n.res.r && Array.isArray(n.res.r.acoes)) ? n.res.r.acoes : [];
+      if (n.dev && n.dev !== DEV) continue;
       for (var j = 0; j < acs.length; j++) {
         var a = acs[j]; if (!a || a.tipo !== "calendario" || !a._pend || a._res) continue;
         try { var res = await gCalInsert(a); a._res = { id: res && res.id, htmlLink: res && res.htmlLink, estado: "tentativa" }; a._pend = false; feitas++; } catch (e) {}
@@ -1028,15 +1024,41 @@ a.btn { color: var(--ink); text-decoration: none; }
   /* ---------------- notas (várias folhas em paralelo) ---------------- */
   var K_NOTAS = "her.notas.v1", notas = { ativa: null, lista: [] }, saveT = null;
   try { var nd = JSON.parse(lsGet(K_NOTAS) || "null"); if (nd && Array.isArray(nd.lista)) { notas = nd; notas.lista.forEach(function (n) { if (!Array.isArray(n.thread)) n.thread = []; if (!Array.isArray(n.feitos)) n.feitos = []; }); } } catch (e) {}
-  function novaNotaObj() { return { id: uid(), texto: "", thread: [], lastSent: "", criada: Date.now(), feitos: [], res: null }; }
+  var K_DEV = "her.dev", DEV = lsGet(K_DEV);
+  if (!DEV) { DEV = uid(); lsSet(K_DEV, DEV); }
+  function novaNotaObj() { return { id: uid(), texto: "", thread: [], lastSent: "", criada: Date.now(), feitos: [], res: null, cli: null, dev: DEV }; }
+  /* o que de uma nota viaja entre aparelhos: tudo menos fotografias e ficheiros (ficam no aparelho onde foram juntos) */
+  function noteSer(n) {
+    var o = { id: n.id, texto: n.texto || "", thread: n.thread || [], lastSent: n.lastSent || "", criada: n.criada, pendente: !!n.pendente, feitos: n.feitos || [], res: n.res || null, cli: n.cli || null, dev: n.dev || "", nf: n.fotosMem ? n.fotosMem.length : (n.nf || 0) };
+    var t = JSON.stringify(o);
+    if (t.length < 700000) return o;
+    return JSON.parse(t, function (k, v) { return (typeof v === "string" && v.length > 20000) ? v.slice(0, 20000) : v; });
+  }
   function notaAtiva() { return notas.lista.filter(function (n) { return n.id === notas.ativa; })[0]; }
   function ensureNota() {
     if (!notas.lista.length) { var n = novaNotaObj(); notas.lista.push(n); notas.ativa = n.id; }
     if (!notaAtiva()) notas.ativa = notas.lista[0].id;
   }
-  function saveNotas() {
-    clearTimeout(saveT);
-    lsSet(K_NOTAS, JSON.stringify({ ativa: notas.ativa, lista: notas.lista.map(function (n) { return { id: n.id, texto: n.texto, thread: n.thread, lastSent: n.lastSent, criada: n.criada, pendente: !!n.pendente, feitos: n.feitos || [], res: n.res || null }; }) }));
+  function saveNotasLocal() { clearTimeout(saveT); lsSet(K_NOTAS, JSON.stringify({ ativa: notas.ativa, lista: notas.lista.map(noteSer) })); }
+  function saveNotas() { saveNotasLocal(); syncSoon(900); }
+  /* os resumos antigos (registos) passam a ser notas, para haver um só sítio: ficam com * como já executadas */
+  function migrarRegistos() {
+    if (!db.registos || !db.registos.length) return;
+    var have = {}; notas.lista.forEach(function (n) { have[n.id] = 1; });
+    var T = tombs();
+    db.registos.forEach(function (r) {
+      if (!r || !r.id) return;
+      var id = "reg-" + r.id;
+      if (!have[id] && !T.notas[id]) {
+        var ts = Date.parse(String(r.data) + "T" + String(r.hora || "12:00") + ":00"); if (!(ts > 0)) ts = Date.now();
+        notas.lista.push({ id: id, texto: "", thread: [], lastSent: "", criada: ts, pendente: false, res: null, dev: DEV, cli: r.clienteId ? { id: r.clienteId, nome: r.clienteNome || "" } : null,
+          feitos: [{ t: String(r.texto || r.resumo || r.titulo || "(sem texto)"), q: ts, titulo: String(r.titulo || ""), tipo: String(r.tipo || "conversa") }] });
+        have[id] = 1;
+      }
+      tombAdd("registos", r.id);
+    });
+    db.registos = [];
+    lsSet(K_DATA, JSON.stringify(db)); saveNotasLocal(); try { renderNotas(); } catch (e) {} syncSoon(900);
   }
   /* fotos das notas: guardadas no aparelho (IndexedDB), para continuarem lá depois de fechar a app e sem internet */
   var idb = null;
@@ -1090,7 +1112,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   var verTodas = false, menuNota = "";
   function renderNotas() {
     var bar = $("notas-lista"); bar.textContent = "";
-    var q = norm($("f-busca").value), l = notas.lista.slice().reverse().filter(function (n) { return !q || norm(n.texto || "").indexOf(q) >= 0 || (n.feitos || []).some(function (f) { return norm(f.t).indexOf(q) >= 0; }); });
+    var q = norm($("f-busca").value), l = notas.lista.slice().sort(function (a, b) { return (b.criada || 0) - (a.criada || 0); }).filter(function (n) { return !q || norm(n.texto || "").indexOf(q) >= 0 || (n.feitos || []).some(function (f) { return norm(f.t).indexOf(q) >= 0; }); });
     var lim = verTodas || q ? l.length : 8;
     l.slice(0, lim).forEach(function (n) {
       var t = ((n.texto || "").trim() || ((n.feitos && n.feitos[0]) ? n.feitos[0].t : "")).replace(/\s+/g, " ").slice(0, 60), on = n.id === notas.ativa;
@@ -1112,6 +1134,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     var n = notaAtiva();
     $("texto").value = n ? n.texto : ""; fotos = n && n.fotosMem ? n.fotosMem.slice() : []; drawThumbs(); $("partial").textContent = "";
     renderNotas(); renderPensar(); renderFeitos();
+    if (n && n.nf && !(n.fotosMem && n.fotosMem.length)) setStatus("Esta nota tem " + n.nf + (n.nf === 1 ? " ficheiro/fotografia" : " ficheiros/fotografias") + " que ficou no aparelho onde a escreveu. Aqui vê o texto e o que o assistente já extraiu.", false);
     if (n && n.res && n.res.r) {
       current = { texto: n.res.texto, nFotos: n.res.nFotos || 0, fotosBak: [], r: n.res.r, hist: n.res.hist || [], lastQ: n.res.lastQ || "", msgs: n.res.msgs || [], notaId: n.id };
       restoring = true; try { showResult(n.res.r, { restore: true }); } catch (e) {} restoring = false;
@@ -1164,7 +1187,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   function apagarNota() {
     if (want) stopRec();
     var i = notas.lista.findIndex(function (n) { return n.id === notas.ativa; });
-    if (i >= 0) { idbOp("readwrite", function (s) { return s.delete(notas.lista[i].id); }); notas.lista.splice(i, 1); }
+    if (i >= 0) { idbOp("readwrite", function (s) { return s.delete(notas.lista[i].id); }); tombAdd("notas", notas.lista[i].id); notas.lista.splice(i, 1); saveDb(); }
     ensureNota(); notas.ativa = notas.lista[Math.max(0, Math.min(i - 1, notas.lista.length - 1))].id;
     saveNotas(); mostrarNota();
   }
@@ -1172,6 +1195,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     var i = notas.lista.findIndex(function (n) { return n.id === id; }); if (i < 0) return;
     var era = notas.ativa === id;
     idbOp("readwrite", function (s) { return s.delete(id); });
+    tombAdd("notas", id); saveDb();
     notas.lista.splice(i, 1); ensureNota();
     if (era) notas.ativa = notas.lista[Math.max(0, Math.min(i - 1, notas.lista.length - 1))].id;
     saveNotas();
@@ -1377,9 +1401,28 @@ a.btn { color: var(--ink); text-decoration: none; }
     if (!$("c-morada").value) $("c-morada").value = c.morada || "";
     renderCands();
   }
+  /* tudo o que há sobre um cliente: notas ligadas a ele (partes já executadas) e eventuais resumos antigos */
+  function regsDoCliente(c) {
+    var out = [];
+    (db.registos || []).forEach(function (x) { if (x && x.clienteId === c.id) out.push({ data: x.data, hora: x.hora, titulo: x.titulo || "", resumo: x.resumo || "" }); });
+    notas.lista.forEach(function (n) {
+      if (!n.cli || n.cli.id !== c.id) return;
+      (n.feitos || []).forEach(function (f) {
+        var p = nowPartsOf(f.q);
+        out.push({ data: p.data, hora: p.hora, titulo: f.titulo || "", resumo: String(f.t || "").slice(0, 700) });
+      });
+    });
+    return out.sort(function (a, b) { return (a.data + a.hora) < (b.data + b.hora) ? -1 : 1; });
+  }
+  function nowPartsOf(ms) {
+    var p = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(ms || Date.now()));
+    var g = function (t) { return p.filter(function (x) { return x.type === t; })[0].value; };
+    var h = g("hour"); if (h === "24") h = "00";
+    return { data: g("year") + "-" + g("month") + "-" + g("day"), hora: h + ":" + g("minute") };
+  }
   function histLinhas(c) {
     var l = String(c.notas || "").split("\n").filter(function (x) { return x.trim(); });
-    if (!l.length && c.id) l = db.registos.filter(function (x) { return x.clienteId === c.id; }).slice(-3).map(function (x) { return x.data + " " + x.hora + " · " + x.titulo; });
+    if (!l.length && c.id) l = regsDoCliente(c).slice(-3).map(function (x) { return x.data + " " + x.hora + " · " + x.titulo; });
     return l.slice(-3);
   }
   function renderCands() {
@@ -1696,7 +1739,7 @@ a.btn { color: var(--ink); text-decoration: none; }
 
   var fichasAtuais = [];
   async function historicoCliente(c) {
-    var regs = db.registos.filter(function (x) { return x.clienteId === c.id; }).sort(function (a, b) { return (a.data + a.hora) < (b.data + b.hora) ? -1 : 1; });
+    var regs = regsDoCliente(c);
     var notas = S(c.notas);
     if (!regs.length && !notas) return "";
     var corpo = regs.slice(-40).map(function (x) { return "[" + x.data + " " + x.hora + "] " + x.titulo + "\n" + x.resumo; }).join("\n\n").slice(0, 60000);
@@ -2032,9 +2075,11 @@ a.btn { color: var(--ink); text-decoration: none; }
           } catch (oe) { extra = " Atenção: não consegui guardar nos Orçamentos (" + (oe && oe.message ? oe.message : "erro") + ")."; }
         }
       }
-      var regId = uid(); db.registos.push({ id: regId, data: n.data, hora: n.hora, tipo: r.tipo || "conversa", clienteId: cliente ? cliente.id : null, clienteNome: cliente ? cliente.nome : "", titulo: titulo, resumo: resumo, texto: current.texto, fotos: current.nFotos || 0 });
-      if (!saveDb()) { note.textContent = (google ? "A ficha da Google foi atualizada, mas não" : "Não") + " foi possível guardar o registo neste aparelho. O armazenamento do navegador está bloqueado ou cheio." + extra; return; }
-      toast(google ? "Guardado na ficha da Google" : "Registo guardado");
+      var regId = null;
+      var nn = current && current.notaId ? notaById(current.notaId) : null;
+      if (nn && cliente) { nn.cli = { id: cliente.id, nome: cliente.nome }; saveNotas(); renderNotas(); }
+      if (!saveDb()) { note.textContent = (google ? "A ficha da Google foi atualizada, mas não" : "Não") + " foi possível guardar neste aparelho. O armazenamento do navegador está bloqueado ou cheio." + extra; return; }
+      toast(google ? "Guardado na ficha da Google" : "Cliente guardado");
       if (extra) setStatus(extra.trim(), /Atenção/.test(extra));
       if (opts.auto && cliente && !ex) {
         ultimoAuto = { id: cliente.id, regId: regId, google: google };
@@ -2055,7 +2100,7 @@ a.btn { color: var(--ink); text-decoration: none; }
     try {
       if (u.google) { await gAuth(""); await gfetch("https://people.googleapis.com/v1/" + u.id + ":deleteContact", { method: "DELETE" }); gContacts = (gContacts || []).filter(function (c) { return c.id !== u.id; }); }
       else { db.clientes = db.clientes.filter(function (c) { return c.id !== u.id; }); tombAdd("clientes", u.id); }
-      db.registos = db.registos.filter(function (x) { return x.id !== u.regId; }); tombAdd("registos", u.regId); saveDb();
+      if (u.regId) { db.registos = db.registos.filter(function (x) { return x.id !== u.regId; }); tombAdd("registos", u.regId); } saveDb();
       ultimoAuto = null; $("save-note").textContent = "Contacto apagado. Nada ficou guardado."; b.hidden = true; $("btn-guardar").hidden = false; renderFiltro(); renderRegistos();
     } catch (e) { $("save-note").textContent = errMsg(e); b.disabled = false; }
   });
@@ -2068,18 +2113,9 @@ a.btn { color: var(--ink); text-decoration: none; }
     return fallback || "";
   }
   function renderFiltro() {
-    var sel = $("f-cliente"), v = sel.value; sel.textContent = "";
-    var o = el("option", null, "Todos"); o.value = ""; sel.appendChild(o);
-    var seen = {}, lst = [];
-    db.registos.forEach(function (r) {
-      if (r.clienteId && !seen[r.clienteId]) { seen[r.clienteId] = 1; var nm = clienteNome(r.clienteId, r.clienteNome); if (nm) lst.push({ id: r.clienteId, nome: nm }); }
-    });
-    lst.sort(function (a, b) { return norm(a.nome) < norm(b.nome) ? -1 : 1; }).forEach(function (c) { var op = el("option", null, c.nome); op.value = c.id; sel.appendChild(op); });
-    sel.value = v;
     var dl = $("lista-clientes"); dl.textContent = "";
     allClientes().slice(0, 3000).forEach(function (c) { var op = el("option"); op.value = c.nome; dl.appendChild(op); });
   }
-  $("f-cliente").addEventListener("change", renderRegistos);
   $("f-busca").addEventListener("input", function () { renderRegistos(); renderNotas(); });
   function menu(on) { $("side").classList.toggle("open", on); $("scrim").hidden = !on; }
   $("btn-menu").addEventListener("click", function () { menu(true); });
@@ -2089,38 +2125,15 @@ a.btn { color: var(--ink); text-decoration: none; }
   $("btn-ver-notas").addEventListener("click", function () { verTodas = !verTodas; renderNotas(); });
   $("btn-procurar").addEventListener("click", function () { var f = $("f-busca"); f.hidden = !f.hidden; if (!f.hidden) f.focus(); else { f.value = ""; renderNotas(); renderRegistos(); } });
   function sec(btn, id) { $(btn).addEventListener("click", function () { var o = this.getAttribute("aria-expanded") !== "true"; this.setAttribute("aria-expanded", o); $(id).hidden = !o; if (id === "notas-lista" && !o) $("btn-ver-notas").hidden = true; else if (id === "notas-lista") renderNotas(); }); }
-  sec("t-notas", "notas-lista"); sec("t-regs", "sec-regs");
+  sec("t-notas", "notas-lista");
   $("btn-nova-nota").addEventListener("click", function () { showView("main"); novaNota(); menu(false); $("texto").focus(); });
-  function renderRegistos() {
-    var box = $("reg-lista"); box.textContent = "";
-    var f = $("f-cliente").value;
-    var q = norm($("f-busca").value);
-    var regs = db.registos.filter(function (r) { return (!f || r.clienteId === f) && (!q || norm(r.titulo + " " + r.resumo + " " + r.clienteNome + " " + (r.texto || "")).indexOf(q) >= 0); }).sort(function (a, b) { return (a.data + a.hora) < (b.data + b.hora) ? 1 : -1; });
-    if (!regs.length) { box.appendChild(el("div", "empty", f ? "Este cliente ainda não tem registos." : "Ainda não há registos. Grave ou escreva uma conversa e envie-a ao assistente.")); return; }
-    var ul = null, dia = "";
-    regs.forEach(function (r) {
-      if (r.data !== dia) { dia = r.data; box.appendChild(el("div", "day", diaLabel(dia))); ul = el("ul", "rows"); box.appendChild(ul); }
-      var li = el("li", "reg"), b = el("button"); b.type = "button"; b.setAttribute("aria-expanded", "false");
-      b.appendChild(el("span", "t", r.hora));
-      var w = el("span", "w"); w.appendChild(el("strong", null, r.titulo));
-      w.appendChild(el("small", null, (r.tipo === "ordem" ? "Ordem" : "Conversa") + (clienteNome(r.clienteId, r.clienteNome) ? " · " + clienteNome(r.clienteId, r.clienteNome) : "")));
-      b.appendChild(w); li.appendChild(b);
-      var d = el("div", "detail"); d.hidden = true;
-      d.appendChild(el("p", null, r.resumo || "Sem resumo."));
-      if (r.texto) { var de = el("details"); de.appendChild(el("summary", null, "Texto completo")); de.appendChild(el("p", null, r.texto)); d.appendChild(de); }
-      var del = el("button", "btn small danger", "Apagar registo"); del.type = "button"; del.style.alignSelf = "flex-start";
-      twoStep(del, "Confirmar: apagar", function () { db.registos = db.registos.filter(function (x) { return x.id !== r.id; }); tombAdd("registos", r.id); saveDb(); renderRegistos(); toast("Registo apagado"); });
-      d.appendChild(del); li.appendChild(d);
-      b.addEventListener("click", function () { var open = d.hidden; d.hidden = !open; b.setAttribute("aria-expanded", open ? "true" : "false"); });
-      ul.appendChild(li);
-    });
-  }
+  function renderRegistos() { /* os resumos deixaram de existir: as notas são o único registo */ }
 
   /* ---------------- sincronização entre aparelhos (Google Drive, pasta privada da app) ---------------- */
   var SY_FILE = "her-dados.json", K_SYAT = "her.sync.at", syncT = null, syncBusy = false, syncAgain = false;
   function tombs() {
     if (!db.apagados || typeof db.apagados !== "object") db.apagados = {};
-    ["clientes", "registos", "alias"].forEach(function (k) { if (!db.apagados[k] || typeof db.apagados[k] !== "object") db.apagados[k] = {}; });
+    ["clientes", "registos", "notas", "alias"].forEach(function (k) { if (!db.apagados[k] || typeof db.apagados[k] !== "object") db.apagados[k] = {}; });
     return db.apagados;
   }
   function tombAdd(kind, id) { if (id) tombs()[kind][id] = Date.now(); }
@@ -2160,15 +2173,23 @@ a.btn { color: var(--ink); text-decoration: none; }
   }
   function syMsg(t) { var n = $("sy-note"); if (n) n.textContent = t || ""; }
 
-  /* ---- tempo real: Firestore do projeto «Assistente HER» ---- */
+  /* ---- tempo real: Firestore do projeto «Assistente HER» (clientes, notas e apagados) ---- */
   var FB_HER = { apiKey: "AIzaSyA_by58UU7Kw6q0hMwRtgXMsu3BJ9bEoxc", authDomain: "assistente-her.firebaseapp.com", projectId: "assistente-her", storageBucket: "assistente-her.firebasestorage.app", messagingSenderId: "899281839322", appId: "1:899281839322:web:4b7647cffd90790e62b1e3" };
   var K_FS = "her.fs", K_FSBASE = "her.fs.base", K_FSMIG = "her.fs.mig";
-  var FS = { app: null, auth: null, db: null, user: null, on: false, initing: false, init: false, ready: { c: false, r: false, t: false }, rem: { c: {}, r: {}, t: {} }, base: { c: {}, r: {} }, fl: {}, unsubs: [], connecting: null, last: 0 };
+  var KIND = { c: "clientes", r: "registos", n: "notas" };
+  var FS = { app: null, auth: null, db: null, user: null, on: false, initing: false, init: false, ready: { c: false, r: false, n: false, t: false }, rem: { c: {}, r: {}, n: {}, t: {} }, base: { c: {}, r: {}, n: {} }, fl: {}, unsubs: [], connecting: null, last: 0, activeChanged: false, activeGone: false };
   function fsWanted() { return gWanted() || lsGet(K_FS) === "1"; }
   function hsh(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length; }
   function encId(id) { return encodeURIComponent(String(id)).replace(/\./g, "%2E"); }
   function decId(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
-  function fsLoadBase() { try { var o = JSON.parse(lsGet(K_FSBASE) || "null"); if (o && o.c && o.r) return o; } catch (e) {} return { c: {}, r: {} }; }
+  function fsArr(K) { return K === "n" ? notas.lista : db[KIND[K]]; }
+  function fsSer(K, it) { return JSON.stringify(K === "n" ? noteSer(it) : it); }
+  function fsNoteIn(o, old) {
+    var n = { id: o.id, texto: o.texto || "", thread: Array.isArray(o.thread) ? o.thread : [], lastSent: o.lastSent || "", criada: o.criada || Date.now(), pendente: !!o.pendente, feitos: Array.isArray(o.feitos) ? o.feitos : [], res: o.res || null, cli: o.cli || null, dev: o.dev || "", nf: o.nf || 0 };
+    if (old && old.fotosMem) n.fotosMem = old.fotosMem;
+    return n;
+  }
+  function fsLoadBase() { try { var o = JSON.parse(lsGet(K_FSBASE) || "null"); if (o && o.c && o.r) { if (!o.n) o.n = {}; return o; } } catch (e) {} return { c: {}, r: {}, n: {} }; }
   function fsSaveBase() { lsSet(K_FSBASE, JSON.stringify(FS.base)); }
   function fsStatus() {
     var h = FS.last ? new Date(FS.last).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -2202,9 +2223,9 @@ a.btn { color: var(--ink); text-decoration: none; }
     return p;
   }
   function fsListen() {
-    FS.on = true; FS.init = false; FS.initing = false; FS.ready = { c: false, r: false, t: false };
+    FS.on = true; FS.init = false; FS.initing = false; FS.ready = { c: false, r: false, n: false, t: false };
     FS.unsubs.forEach(function (u) { try { u(); } catch (e) {} }); FS.unsubs = [];
-    [["clientes", "c"], ["registos", "r"], ["apagados", "t"]].forEach(function (p) {
+    [["clientes", "c"], ["registos", "r"], ["notas", "n"], ["apagados", "t"]].forEach(function (p) {
       FS.unsubs.push(FS.db.collection(p[0]).onSnapshot(function (snap) { fsSnap(p[1], snap); }, function (err) {
         FS.on = false;
         var c = err && err.code;
@@ -2213,14 +2234,14 @@ a.btn { color: var(--ink); text-decoration: none; }
     });
   }
   function fsSnap(K, snap) {
-    var changed = false, conflict = false;
+    var chData = false, chNotas = false, conflict = false;
     snap.docChanges().forEach(function (ch) {
       var d = ch.doc, x = d.data() || {};
       if (K === "t") {
         if (ch.type === "removed") { delete FS.rem.t[x.k + "|" + x.id]; return; }
         if (!x.k || x.id == null) return;
         FS.rem.t[x.k + "|" + x.id] = { k: x.k, id: x.id, v: x.v };
-        if (FS.init && !d.metadata.hasPendingWrites && fsApplyTomb(x)) changed = true;
+        if (FS.init && !d.metadata.hasPendingWrites && fsApplyTomb(x)) { if (x.k === "notas") chNotas = true; else chData = true; }
         return;
       }
       var id = decId(d.id);
@@ -2229,24 +2250,34 @@ a.btn { color: var(--ink); text-decoration: none; }
       FS.rem[K][id] = x.j;
       if (!FS.init || d.metadata.hasPendingWrites) return;
       var r = fsApplyItem(K, id, x.j);
-      if (r === 1) changed = true; else if (r === 2) conflict = true;
+      if (r === 1) { if (K === "n") chNotas = true; else chData = true; } else if (r === 2) conflict = true;
     });
     if (!snap.metadata.fromCache) FS.ready[K] = true;
-    if (!FS.init) { if (FS.ready.c && FS.ready.r && FS.ready.t) fsInitial(); return; }
-    if (changed) { FS.last = Date.now(); lsSet(K_DATA, JSON.stringify(db)); fsSaveBase(); renderFiltro(); renderRegistos(); fsStatus(); }
+    if (!FS.init) { if (FS.ready.c && FS.ready.r && FS.ready.n && FS.ready.t) fsInitial(); return; }
+    if (chData) { lsSet(K_DATA, JSON.stringify(db)); renderFiltro(); renderRegistos(); }
+    if (chNotas) fsNotasChanged();
+    if (chData || chNotas) { FS.last = Date.now(); fsSaveBase(); fsStatus(); }
     if (conflict) syncSoon(300);
+  }
+  function fsNotasChanged() {
+    var gone = FS.activeGone, chg = FS.activeChanged; FS.activeGone = false; FS.activeChanged = false;
+    if (!notaAtiva()) { var l = notas.lista.slice().sort(function (a, b) { return (b.criada || 0) - (a.criada || 0); }); if (l.length) notas.ativa = l[0].id; }
+    ensureNota(); saveNotasLocal(); renderNotas();
+    if (gone || chg) mostrarNota();
+    gBanner();
   }
   /* devolve 1 se alterou os dados locais, 2 se há alteração local por enviar (mantém-se a local), 0 se nada */
   function fsApplyItem(K, id, j) {
-    var kind = K === "c" ? "clientes" : "registos", h = hsh(j);
+    var kind = KIND[K], h = hsh(j);
     if (FS.base[K][id] === h || tombs()[kind][id]) return 0;
     var it; try { it = JSON.parse(j); } catch (e) { return 0; }
-    var arr = db[kind], i = -1;
+    var arr = fsArr(K), i = -1;
     for (var n = 0; n < arr.length; n++) if (arr[n] && arr[n].id === id) { i = n; break; }
+    if (K === "n") it = fsNoteIn(it, i >= 0 ? arr[i] : null);
     if (i < 0) { arr.push(it); FS.base[K][id] = h; return 1; }
-    var lh = hsh(JSON.stringify(arr[i]));
+    var lh = hsh(fsSer(K, arr[i]));
     if (lh === h) { FS.base[K][id] = h; return 0; }
-    if (lh === FS.base[K][id]) { arr[i] = it; FS.base[K][id] = h; return 1; }
+    if (lh === FS.base[K][id]) { arr[i] = it; FS.base[K][id] = h; if (K === "n" && id === notas.ativa) FS.activeChanged = true; return 1; }
     return 2;
   }
   function fsApplyTomb(x) {
@@ -2255,11 +2286,13 @@ a.btn { color: var(--ink); text-decoration: none; }
       if (!T.alias[id]) { T.alias[id] = v; db.registos.forEach(function (r) { if (r && r.clienteId === id) { r.clienteId = v; ch = true; } }); }
       return ch;
     }
-    if (k !== "clientes" && k !== "registos") return false;
+    if (k !== "clientes" && k !== "registos" && k !== "notas") return false;
     if (!T[k][id]) { T[k][id] = v; ch = true; }
-    var n0 = db[k].length; db[k] = db[k].filter(function (it) { return !(it && it.id === id); });
-    if (db[k].length !== n0) ch = true;
-    delete FS.base[k === "clientes" ? "c" : "r"][id];
+    var arr = k === "notas" ? notas.lista : db[k], n0 = arr.length;
+    if (k === "notas") { if (id === notas.ativa && arr.some(function (n) { return n && n.id === id; })) FS.activeGone = true; notas.lista = arr.filter(function (it) { return !(it && it.id === id); }); }
+    else db[k] = arr.filter(function (it) { return !(it && it.id === id); });
+    if ((k === "notas" ? notas.lista : db[k]).length !== n0) ch = true;
+    delete FS.base[k === "clientes" ? "c" : k === "registos" ? "r" : "n"][id];
     return ch;
   }
   async function driveParts() {
@@ -2281,38 +2314,63 @@ a.btn { color: var(--ink); text-decoration: none; }
     FS.base = fsLoadBase();
     var parseAll = function (m) { return Object.keys(m).map(function (id) { try { return JSON.parse(m[id]); } catch (e) { return null; } }).filter(Boolean); };
     var rem = { clientes: parseAll(FS.rem.c), registos: parseAll(FS.rem.r), apagados: { clientes: {}, registos: {}, alias: {} } };
-    Object.keys(FS.rem.t).forEach(function (k) { var t = FS.rem.t[k]; if (rem.apagados[t.k]) rem.apagados[t.k][t.id] = t.v; });
+    var nt = Object.assign({}, tombs().notas);
+    Object.keys(FS.rem.t).forEach(function (k) {
+      var t = FS.rem.t[k];
+      if (t.k === "notas") { var ts = Number(t.v) || 1; if (ts > (nt[t.id] || 0)) nt[t.id] = ts; }
+      else if (rem.apagados[t.k]) rem.apagados[t.k][t.id] = t.v;
+    });
     /* o que não mudou neste aparelho desde a última sincronização cede ao que está na nuvem; o que mudou aqui mantém-se */
     var keep = function (arr, K) { return arr.filter(function (it) { if (!it || !it.id) return false; if (FS.rem[K][it.id] === undefined) return true; return hsh(JSON.stringify(it)) !== FS.base[K][it.id]; }); };
     var loc = { clientes: keep(db.clientes, "c"), registos: keep(db.registos, "r"), apagados: tombs() };
     var antes = syCanon({ clientes: db.clientes, registos: db.registos, apagados: tombs() });
     var m = syncMerge([loc, rem].concat(extra)), depois = syCanon(m);
-    if (antes !== depois) { db.clientes = m.clientes; db.registos = m.registos; db.apagados = m.apagados; lsSet(K_DATA, JSON.stringify(db)); renderFiltro(); renderRegistos(); }
+    if (antes !== depois) { db.clientes = m.clientes; db.registos = m.registos; db.apagados = m.apagados; renderFiltro(); renderRegistos(); }
+    tombs(); db.apagados.notas = nt; lsSet(K_DATA, JSON.stringify(db));
     [["clientes", "c"], ["registos", "r"]].forEach(function (p) {
       var nb = {}; db[p[0]].forEach(function (it) { var rj = FS.rem[p[1]][it.id]; if (rj !== undefined && hsh(JSON.stringify(it)) === hsh(rj)) nb[it.id] = hsh(rj); });
       FS.base[p[1]] = nb;
     });
+    /* notas: o mesmo critério */
+    var chN = false;
+    Object.keys(FS.rem.n).forEach(function (id) {
+      if (nt[id]) return;
+      var o; try { o = JSON.parse(FS.rem.n[id]); } catch (e) { return; }
+      var i = -1; for (var q = 0; q < notas.lista.length; q++) if (notas.lista[q].id === id) { i = q; break; }
+      if (i < 0) { notas.lista.push(fsNoteIn(o, null)); chN = true; return; }
+      var lh = hsh(fsSer("n", notas.lista[i]));
+      if (lh === hsh(FS.rem.n[id])) return;
+      if (lh !== FS.base.n[id]) return;
+      notas.lista[i] = fsNoteIn(o, notas.lista[i]); chN = true; if (id === notas.ativa) FS.activeChanged = true;
+    });
+    notas.lista = notas.lista.filter(function (n) { if (nt[n.id]) { chN = true; if (n.id === notas.ativa) FS.activeGone = true; return false; } return true; });
+    var nb2 = {}; notas.lista.forEach(function (n) { var rj = FS.rem.n[n.id]; if (rj !== undefined && hsh(fsSer("n", n)) === hsh(rj)) nb2[n.id] = hsh(rj); });
+    FS.base.n = nb2;
+    migrarRegistos();
+    if (chN) fsNotasChanged();
     FS.init = true; FS.initing = false; FS.last = Date.now(); fsSaveBase();
     fsPush(); fsStatus();
   }
+  function notaVazia(n) { return !(n.texto || "").trim() && !(n.thread || []).length && !(n.feitos || []).length && !n.res && !(n.fotosMem ? n.fotosMem.length : n.nf); }
   function fsPush() {
     if (!FS.init || !FS.db) return;
     var now = Date.now(), ops = [], T = tombs();
-    [["clientes", "c"], ["registos", "r"]].forEach(function (p) {
+    [["clientes", "c"], ["registos", "r"], ["notas", "n"]].forEach(function (p) {
       var col = FS.db.collection(p[0]);
-      db[p[0]].forEach(function (it) {
+      fsArr(p[1]).forEach(function (it) {
         if (!it || !it.id || T[p[0]][it.id]) return;
-        var j = JSON.stringify(it), h = hsh(j), key = p[1] + "|" + it.id;
+        if (p[1] === "n" && notaVazia(it)) return;
+        var j = fsSer(p[1], it), h = hsh(j), key = p[1] + "|" + it.id;
         if (FS.base[p[1]][it.id] === h || FS.fl[key] === h) return;
         ops.push({ ref: col.doc(encId(it.id)), set: { j: j, u: now }, K: p[1], id: it.id, h: h, key: key });
       });
     });
-    var tcol = FS.db.collection("apagados");
-    ["clientes", "registos", "alias"].forEach(function (k) {
+    var tcol = FS.db.collection("apagados"), KM = { clientes: "c", registos: "r", notas: "n" };
+    ["clientes", "registos", "notas", "alias"].forEach(function (k) {
       Object.keys(T[k]).forEach(function (id) {
         var v = T[k][id], r = FS.rem.t[k + "|" + id], key = "t|" + k + "|" + id;
         if ((!r || r.v !== v) && FS.fl[key] !== String(v)) ops.push({ ref: tcol.doc(k + "_" + encId(id)), set: { k: k, id: id, v: v, u: now }, key: key, h: String(v) });
-        if (k !== "alias") { var K = k === "clientes" ? "c" : "r"; if (FS.rem[K][id] !== undefined) ops.push({ ref: FS.db.collection(k).doc(encId(id)), del: true }); }
+        if (k !== "alias" && FS.rem[KM[k]][id] !== undefined) ops.push({ ref: FS.db.collection(k).doc(encId(id)), del: true });
       });
     });
     for (var i = 0; i < ops.length; i += 400) (function (ch) {
@@ -2372,7 +2430,7 @@ a.btn { color: var(--ink); text-decoration: none; }
       try { await loadContacts(); } catch (e) {}
       gStateText();
       try { await pendentesCal(); } catch (e) {}
-    }).catch(function () { gAutoAt = Date.now() + 75000; }).then(function () { gAutoBusy = false; });
+    }).catch(function () { gAutoAt = Date.now() + 75000; gFailed = true; gBanner(); }).then(function () { gAutoBusy = false; });
   }, true);
 
   /* ---------------- definições ---------------- */
@@ -2383,16 +2441,16 @@ a.btn { color: var(--ink); text-decoration: none; }
     $("s-gid").value = gid(); gStateText(); syShow();
   }
   function gBanner() {
-    var on = gWanted() && !gValid(); var b = $("g-banner"); if (b) b.hidden = !on;
-    var np = 0; notas.lista.forEach(function (n) { var acs = (n.res && n.res.r && Array.isArray(n.res.r.acoes)) ? n.res.r.acoes : []; acs.forEach(function (a) { if (a && a.tipo === "calendario" && a._pend && !a._res) np++; }); });
+    var np = 0; notas.lista.forEach(function (n) { if (n.dev && n.dev !== DEV) return; var acs = (n.res && n.res.r && Array.isArray(n.res.r.acoes)) ? n.res.r.acoes : []; acs.forEach(function (a) { if (a && a.tipo === "calendario" && a._pend && !a._res) np++; }); });
+    var on = gWanted() && !gValid() && (gFailed || np > 0); var b = $("g-banner"); if (b) b.hidden = !on;
     var bm = $("g-banner-pend"); if (bm) bm.textContent = np ? " Tem " + np + (np === 1 ? " marcação guardada" : " marcações guardadas") + " à espera de entrar no Calendário." : "";
   }
   setInterval(gBanner, 20000); setTimeout(gBanner, 300);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) gBanner(); });
   $("btn-g-agora").addEventListener("click", async function () {
     var b = this, m = $("g-banner-msg"); b.disabled = true; m.textContent = "A ligar...";
-    try { await gAuth(""); await loadContacts(); gBanner(); gStateText(); toast("Google ligado"); m.textContent = ""; await pendentesCal(); }
-    catch (e) { m.textContent = gErrMsg(e); }
+    try { await gAuth(""); await loadContacts(); gBanner(); gStateText(); toast("Google renovado"); m.textContent = ""; await pendentesCal(); }
+    catch (e) { gFailed = true; m.textContent = gErrMsg(e); }
     b.disabled = false;
   });
   function gStateText() {
@@ -2443,7 +2501,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   $("s-modelo").addEventListener("change", function () { cfg.modelo = this.value; saveCfg(); });
   $("s-trat").addEventListener("change", function () { cfg.trat = this.value; saveCfg(); });
   $("btn-export").addEventListener("click", function () {
-    var blob = new Blob([JSON.stringify({ versao: 1, exportadoEm: new Date().toISOString(), clientes: db.clientes, registos: db.registos }, null, 1)], { type: "application/json" });
+    var blob = new Blob([JSON.stringify({ versao: 1, exportadoEm: new Date().toISOString(), clientes: db.clientes, registos: db.registos, notas: notas.lista.map(noteSer) }, null, 1)], { type: "application/json" });
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "assistente-her-" + nowParts().data + ".json";
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     $("bk-note").textContent = "Ficheiro exportado. Guarde-o num sítio seguro.";
@@ -2460,8 +2518,10 @@ a.btn { color: var(--ink); text-decoration: none; }
         d.clientes.forEach(function (c) { var ex = exatoCliente(c.nome); if (ex) { idMap[c.id] = ex.id; } else { var n = { id: uid(), nome: String(c.nome || ""), telefone: String(c.telefone || ""), email: String(c.email || ""), morada: String(c.morada || "") }; db.clientes.push(n); idMap[c.id] = n.id; nc++; } });
         var have = {}; db.registos.forEach(function (r) { have[r.data + "|" + r.hora + "|" + r.titulo] = 1; });
         d.registos.forEach(function (r) { var k = r.data + "|" + r.hora + "|" + r.titulo; if (have[k]) return; db.registos.push({ id: uid(), data: String(r.data), hora: String(r.hora), tipo: r.tipo || "conversa", clienteId: r.clienteId ? idMap[r.clienteId] || (String(r.clienteId).indexOf("people/") === 0 ? String(r.clienteId) : null) : null, clienteNome: String(r.clienteNome || ""), titulo: String(r.titulo || ""), resumo: String(r.resumo || ""), texto: String(r.texto || ""), fotos: r.fotos || 0 }); nr++; });
-        saveDb(); renderFiltro(); renderRegistos();
-        $("bk-note").textContent = "Importados " + nc + " clientes novos e " + nr + " registos novos.";
+        var nn2 = 0, hv = {}; notas.lista.forEach(function (x) { hv[x.id] = 1; });
+        (Array.isArray(d.notas) ? d.notas : []).forEach(function (x) { if (x && x.id && !hv[x.id] && !tombs().notas[x.id]) { notas.lista.push(fsNoteIn(x, null)); nn2++; } });
+        saveDb(); migrarRegistos(); saveNotas(); renderFiltro(); renderNotas();
+        $("bk-note").textContent = "Importados " + nc + " clientes novos e " + (nr + nn2) + " notas novas.";
       } catch (e) { $("bk-note").textContent = "Esse ficheiro não é uma cópia de segurança válida."; }
     };
     rd.readAsText(f);
@@ -2483,7 +2543,7 @@ a.btn { color: var(--ink); text-decoration: none; }
   });
 
   /* ---------------- arranque ---------------- */
-  ensureNota(); mostrarNota(); carregarFotos();
+  migrarRegistos(); ensureNota(); mostrarNota(); carregarFotos();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   renderFiltro(); renderRegistos();
   if (!storageOk) setStatus("Este navegador está a bloquear o armazenamento. Os registos não vão ficar guardados.", true);
