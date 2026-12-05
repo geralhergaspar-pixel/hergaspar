@@ -1,5 +1,5 @@
 /* Assistente HER: guarda a própria app para abrir sem internet. Nunca guarda chamadas à API. */
-var CACHE = "assistente-her-v26";
+var CACHE = "assistente-her-v27";
 var FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -8,7 +8,8 @@ self.addEventListener("install", function (e) {
 self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+      /* apaga só as caches antigas DESTA app; as das outras apps do mesmo endereço ficam */
+      return Promise.all(keys.filter(function (k) { return k.indexOf("assistente-her-") === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
@@ -36,10 +37,12 @@ self.addEventListener("fetch", function (e) {
       }
       return res;
     }).catch(function () {
-      return caches.match(req).then(function (m) {
-        if (m) return m;
-        if (req.mode === "navigate") return caches.match("index.html");
-        return Response.error();
+      return caches.open(CACHE).then(function (c) {
+        return c.match(req).then(function (m) {
+          if (m) return m;
+          if (req.mode === "navigate") return c.match("index.html");
+          return Response.error();
+        });
       });
     })
   );
