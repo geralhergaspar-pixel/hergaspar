@@ -1,5 +1,5 @@
 /* Assistente HER: guarda a própria app para abrir sem internet. Nunca guarda chamadas à API. */
-var CACHE = "assistente-her-v25";
+var CACHE = "assistente-her-v26";
 var FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", function (e) {
